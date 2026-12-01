@@ -1,0 +1,13 @@
+{
+  "name": "harness-hub",
+  "version": "0.1.0",
+  "description": "A local hub for running a team of AI coding agents (Claude Code, Codex, Gemini CLI) from one page.",
+  "private": true,
+  "scripts": {
+    "start": "node server/web.js --open",
+    "mcp": "node server/mcp.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -1,0 +1,3133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harness hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light dark;
+    --font: 'Atkinson Hyperlegible', system-ui, sans-serif;
+    --mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+    --bg: #eceef1; --surface: #ffffff; --sunk: #f4f5f7; --ink: #1e242c; --muted: #5b6472; --rule: #cdd3da; --rail: #9aa4b1;
+    --action: #3846a8; --action-ink: #ffffff; --action-soft: #e3e6f7;
+    --working: #2e7d4f; --working-bg: #dcefe2;
+    --blocked: #b3261e; --blocked-bg: #f9e0dd;
+    --quiet: #8a5a00; --quiet-bg: #f8ebcf;
+    --idle: #5b6472; --idle-bg: #e2e6eb;
+    --fam-claude: #7b52c7; --fam-codex: #0e8073; --fam-gemini: #2f6fe0; --fam-other: #7a8592;
+    --radius: 10px; --radius-sm: 6px;
+    --frame-bg: rgba(255, 255, 255, 0.5);
+    --canvas: #f3f4f6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14181d; --surface: #1d232a; --sunk: #181d23; --ink: #e6eaef; --muted: #9aa4b1; --rule: #2e3640; --rail: #4c5664;
+      --action: #8f9cf0; --action-ink: #14181d; --action-soft: #262d4a;
+      --working: #7fd19c; --working-bg: #1c3a28;
+      --blocked: #f29a90; --blocked-bg: #4a211d;
+      --quiet: #f0c062; --quiet-bg: #3f3014;
+      --idle: #b4bcc7; --idle-bg: #2a313a;
+      --fam-claude: #b495f0; --fam-codex: #4fc4b4; --fam-gemini: #7fa8f5; --fam-other: #9aa4b1;
+      --frame-bg: rgba(255, 255, 255, 0.03);
+      --canvas: #171b21;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body { margin: 0; font-family: var(--font); font-size: 15px; line-height: 1.5; color: var(--ink); background: var(--bg); }
+  h1, h2, h3 { font-weight: 700; margin: 0; }
+  button { font: inherit; font-size: 14px; padding: 5px 12px; border: 1px solid var(--rule); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  button:disabled { opacity: 0.6; cursor: default; }
+  button.small { font-size: 13px; padding: 3px 10px; }
+  button.primary { background: var(--action); color: var(--action-ink); border-color: var(--action); }
+  button.primary:hover { filter: brightness(1.08); }
+  button.danger { background: var(--blocked); color: #fff; border-color: var(--blocked); }
+  button.danger:hover { filter: brightness(1.08); }
+  select.bad { border-color: var(--blocked); color: var(--blocked); }
+  .model-list { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; }
+  .model-list li { display: flex; gap: 8px; padding: 2px 0; }
+  .model-list .st { margin-left: auto; color: var(--muted); }
+  .model-list .st.ok { color: var(--working); }
+  .model-list .st.unavailable { color: var(--blocked); }
+  .empty-board { text-align: center; max-width: 460px; margin: 6px auto 18px; }
+  button.quiet { border-color: transparent; background: transparent; color: var(--muted); }
+  button.quiet:hover { color: var(--ink); border-color: var(--rule); }
+  select, input[type=text], textarea { font: inherit; font-size: 14px; color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-sm); padding: 5px 8px; max-width: 100%; }
+  textarea { width: 100%; min-height: 380px; font-family: var(--mono); font-size: 13px; line-height: 1.55; resize: vertical; }
+  :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+  .msg { font-size: 13px; color: var(--muted); }
+  .err, .warn { font-size: 13px; color: var(--blocked); }
+  .path { font-family: var(--mono); font-size: 13px; word-break: break-all; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .pair { display: flex; gap: 6px; }
+  .pair select:first-child { flex: 1; min-width: 0; }
+  .pair > .msg { align-self: center; white-space: nowrap; }
+
+  /* Header */
+  header { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; padding: 14px 28px; background: var(--surface); border-bottom: 1px solid var(--rule); }
+  header h1 { font-size: 18px; }
+  #default-folder { font-size: 13px; color: var(--muted); margin-right: auto; }
+  #default-folder input { min-width: 320px; }
+  #tools { font-size: 13px; color: var(--muted); }
+  main { padding: 14px 24px 48px; }
+  #zoombar { justify-content: flex-end; gap: 6px; margin-bottom: 8px; font-size: 13px; color: var(--muted); }
+  #zoombar .hint { margin-right: auto; }
+  #zoombar .zv { min-width: 46px; text-align: center; font-variant-numeric: tabular-nums; color: var(--ink); }
+  #board-scroll { overflow: auto; height: calc(100vh - 150px); min-height: 420px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--canvas); }
+  #board-scroll.panning { cursor: grabbing; user-select: none; }
+  #board { zoom: var(--z, 1); width: max-content; margin: 0 auto; padding: 24px 32px 48px; }
+  #notice { min-height: 22px; text-align: center; }
+
+  /* The tree */
+  .tier { display: flex; justify-content: center; }
+  .stem { width: 2px; height: 26px; background: var(--rail); margin: 0 auto; }
+  .you { padding: 8px 26px; border-radius: 999px; border: 2px solid var(--ink); font-weight: 700; }
+  .desk { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: center; padding: 10px 16px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--rule); }
+  .desk-title { font-weight: 700; }
+  .desk select { max-width: 220px; }
+  .badge { font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--quiet-bg); color: var(--quiet); border: 0; }
+  .badge.none { background: transparent; color: var(--muted); font-weight: 400; }
+  .desk { position: relative; }
+  .desk-meta { font-size: 12px; color: var(--muted); }
+  .desk-meta.new { color: var(--action); font-weight: 700; }
+
+  /* The front desk cat: a first-run guide */
+  /* You and the front desk sit in the middle column; the cat, when shown, on the left. */
+  .top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; }
+  .top.with-cat { grid-template-columns: minmax(500px, 1fr) auto minmax(500px, 1fr); }
+  .top.with-small-cat { grid-template-columns: minmax(190px, 1fr) auto minmax(190px, 1fr); }
+  .top-mid { display: flex; flex-direction: column; align-items: center; }
+  .top-left { justify-self: end; align-self: center; margin-right: 28px; }
+  .cat-card { display: flex; align-items: center; gap: 14px; width: 470px; }
+  .cat-art { flex: 0 0 auto; background: #e6ebf1; border-radius: 14px; padding: 8px; line-height: 0; }
+  .cat-art svg { width: 152px; height: 118px; }
+  .bubble { position: relative; flex: 1; background: var(--surface); color: var(--ink); border: 2px solid var(--ink); border-radius: 14px; padding: 10px 14px 12px; font-size: 14px; line-height: 1.45; }
+  .bubble::before, .bubble::after { content: ""; position: absolute; top: 50%; border-style: solid; border-color: transparent; }
+  .bubble::before { left: -12px; margin-top: -10px; border-width: 10px 12px 10px 0; border-right-color: var(--ink); }
+  .bubble::after { left: -8px; margin-top: -8px; border-width: 8px 9px 8px 0; border-right-color: var(--surface); }
+  .bubble p { margin: 0 0 6px; }
+  .bubble .hello { font-size: 16px; font-weight: 700; }
+  .cat-card.compact { width: 340px; }
+  .cat-card.compact .cat-art svg { width: 116px; height: 90px; }
+  .cat-card.compact .bubble { padding: 8px 12px; }
+  .cat-card.compact .bubble p { margin: 0; }
+  .cat-card .cat-art { cursor: pointer; }
+  .cat-card.bare { width: auto; align-items: flex-end; gap: 6px; }
+  .cat-card.bare .cat-art svg { width: 116px; height: 90px; }
+  .bubble-back { padding: 0 8px; line-height: 1.4; border-radius: 999px; color: var(--muted); }
+  .cat-links { display: flex; gap: 10px; margin-top: 4px; }
+  .cat-links button { padding: 0; border: 0; background: none; color: var(--muted); font-size: 12px; text-decoration: underline; }
+  .drawer-cat { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+  .drawer-cat .cat-art svg { width: 96px; height: 75px; }
+  textarea.prompt { height: 110px; }
+
+  /* The folder tree: each folder hangs below the folder it's in */
+  .projects { display: flex; justify-content: center; align-items: flex-start; }
+  .branch { flex: 0 0 auto; position: relative; padding: 28px 12px 0; }
+  .branch::before { content: ""; position: absolute; top: 0; left: 0; right: 0; border-top: 2px solid var(--rail); }
+  .branch:first-child::before { left: 50%; }
+  .branch:last-child::before { right: 50%; }
+  .branch:only-child::before { display: none; }
+  .branch::after { content: ""; position: absolute; top: 0; left: calc(50% - 1px); height: 28px; border-left: 2px solid var(--stem, var(--rail)); }
+  .branch.add::after { border-left-style: dashed; }
+  .unit.dragging { opacity: 0.4; }
+  .tnode { display: flex; flex-direction: column; align-items: center; }
+  .kids { display: flex; justify-content: center; align-items: flex-start; position: relative; padding-top: 26px; }
+  .kids::before { content: ""; position: absolute; top: 0; left: calc(50% - 1px); height: 26px; border-left: 2px solid var(--rail); }
+
+  /* Folder panels: one color per folder */
+  .fpanel { border-radius: 14px; background: var(--fbg); border: 2px solid var(--fline); padding: 0 14px 14px; }
+  .fpanel.empty { padding-bottom: 0; }
+  .fhead { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: grab; user-select: none; }
+  .fhead:active { cursor: grabbing; }
+  .fpath { font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--fink); }
+  .fhead .pill { border-color: var(--fline); color: var(--fink); }
+  .fcount { font-size: 12px; color: var(--muted); margin-left: auto; padding-left: 14px; white-space: nowrap; }
+  .ftiles { display: flex; align-items: flex-start; }
+  .ftiles > .slot + .slot { margin-left: 30px; position: relative; }
+  .ftiles > .slot + .slot::before { content: ""; position: absolute; left: -30px; width: 30px; top: 20px; border-top: 2px dashed var(--fink); opacity: 0.7; }
+  .fc0 { --fbg: #e7effc; --fline: #b9cdf2; --fink: #1f4a8a; }
+  .fc1 { --fbg: #efe9fb; --fline: #d2c4f2; --fink: #4b2f8f; }
+  .fc2 { --fbg: #e1f3f1; --fline: #a9dad4; --fink: #11564f; }
+  .fc3 { --fbg: #fbe8f0; --fline: #f0bdd2; --fink: #8a2350; }
+  .fc4 { --fbg: #e1f2f8; --fline: #a8d6e7; --fink: #0f5468; }
+  .fc5 { --fbg: #e8e9fb; --fline: #c2c5f0; --fink: #2f3590; }
+  .fc6 { --fbg: #f3ece2; --fline: #dccab0; --fink: #6a4a1f; }
+  .fc7 { --fbg: #f5e8f7; --fline: #dcbde2; --fink: #6b2a78; }
+  @media (prefers-color-scheme: dark) {
+    .fc0 { --fbg: #1a2a42; --fline: #2c4670; --fink: #a9c6f5; }
+    .fc1 { --fbg: #261f3d; --fline: #43356b; --fink: #c9b6f5; }
+    .fc2 { --fbg: #14302c; --fline: #24534c; --fink: #8fdbd0; }
+    .fc3 { --fbg: #36202b; --fline: #5e3348; --fink: #f2a9c8; }
+    .fc4 { --fbg: #122d36; --fline: #22505e; --fink: #8fd3ea; }
+    .fc5 { --fbg: #1f2140; --fline: #383c74; --fink: #b4b9f5; }
+    .fc6 { --fbg: #2f281e; --fline: #574833; --fink: #e2c79e; }
+    .fc7 { --fbg: #2f1f33; --fline: #553760; --fink: #e0b2ea; }
+  }
+
+  /* Project tiles */
+  .tile { min-height: 252px; width: 300px; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; }
+  .tile-head { padding: 10px 14px 9px; background: var(--st-bg); color: var(--st); cursor: grab; display: flex; align-items: center; gap: 8px; }
+  .tile-head:active { cursor: grabbing; }
+  .grip { letter-spacing: -2px; user-select: none; opacity: 0.7; }
+  .status-word { font-size: 13px; font-weight: 700; margin-left: auto; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .status-word::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+  .tile-name { font-size: 18px; line-height: 1.25; color: var(--ink); padding: 12px 14px 0; overflow-wrap: anywhere; }
+  .tile-body { padding: 6px 14px 14px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  .model { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .mark { width: 10px; height: 10px; border-radius: 3px; background: var(--fam); flex: 0 0 auto; }
+  .level { font-size: 12px; padding: 0 7px; border-radius: 999px; border: 1px solid var(--rule); color: var(--muted); }
+  .summary { margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .now { margin: 0; font-size: 13px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .now b { color: var(--ink); font-weight: 700; }
+  .checkin { font-size: 12px; color: var(--muted); }
+  .tile-warn { font-size: 12px; color: var(--blocked); }
+  .tile-inbox { font-size: 13px; font-weight: 700; color: var(--action); background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+  .tile-inbox:hover { text-decoration: underline; }
+  .tile-git { font-size: 12px; color: var(--quiet); }
+  /* What needs you, above the board */
+  #needs { background: var(--surface); border: 1px solid var(--rule); border-left: 4px solid var(--action); border-radius: var(--radius); padding: 12px 16px; margin-bottom: 14px; }
+  #needs h2 { font-size: 16px; margin: 0 0 6px; }
+  .need { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--rule); font-size: 14px; }
+  .need:first-of-type { border-top: 0; }
+  .need .what { flex: 1; }
+  .need .kind { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+  .need .kind.urgent, .need .kind.blocked, .need .kind.error { background: var(--blocked-bg); color: var(--blocked); }
+  .need .kind.request, .need .kind.full { background: var(--quiet-bg); color: var(--quiet); }
+  .need .kind.quiet { background: var(--idle-bg); color: var(--idle); }
+  .need button { font-size: 13px; padding: 3px 10px; }
+  .recent { font-size: 12px; color: var(--muted); margin: 0; padding: 0; list-style: none; }
+  .recent li { display: flex; gap: 6px; white-space: nowrap; overflow: hidden; }
+  .recent .fname { color: var(--ink); overflow: hidden; text-overflow: ellipsis; }
+  .recent .when { margin-left: auto; flex: none; }
+  .history { margin-top: 8px; }
+  .history button.quiet { padding: 2px 6px; font-size: 13px; }
+  /* The chat: how full its context window is, and Reset */
+  .chat { border-top: 1px solid var(--rule); padding-top: 8px; display: grid; gap: 6px; }
+  .chat-line { display: flex; align-items: baseline; gap: 8px; font-size: 12px; color: var(--muted); }
+  .chat-line b { color: var(--ink); font-weight: 600; }
+  .chat-line .pct { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--ink); }
+  .meter { height: 6px; border-radius: 3px; background: var(--sunk); border: 1px solid var(--rule); overflow: hidden; }
+  .meter > i { display: block; height: 100%; background: var(--working); }
+  .meter.warm > i { background: var(--quiet); }
+  .meter.full > i { background: var(--blocked); }
+  .chat-buttons { display: flex; gap: 6px; }
+  .chat-buttons button { flex: 1; font-size: 13px; padding: 3px 8px; }
+  .chat-buttons button.sure { border-color: var(--blocked); color: var(--blocked); }
+  .chat-err { font-size: 12px; color: var(--blocked); }
+  .running-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--working); align-self: center; flex: none; }
+  .running-dot.off { background: var(--rail); }
+  .handoff-doc { white-space: pre-wrap; font-size: 13px; background: var(--sunk); border: 1px solid var(--rule); border-radius: var(--radius-sm); padding: 10px 12px; max-height: 320px; overflow: auto; margin-top: 8px; }
+  .desk .chat { min-width: 220px; border-top: 0; padding-top: 0; }
+  .handoff { border: 1px solid var(--rule); border-radius: var(--radius-sm); padding: 8px 10px; margin-top: 8px; }
+  .handoff.unread { border-color: var(--action); background: var(--action-soft); }
+  .handoff .meta { font-size: 12px; color: var(--muted); display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  .handoff p { white-space: pre-wrap; margin: 4px 0 0; }
+  textarea.note { min-height: 0; height: 84px; font-family: var(--font); font-size: 14px; }
+  .settings-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; margin-top: 10px; }
+  @media (max-width: 820px) { .settings-grid { grid-template-columns: 1fr; } }
+  .settings-grid h4 { margin: 0 0 4px; font-size: 15px; }
+  .settings-grid p { margin: 0 0 8px; }
+  .share-link { font-family: var(--mono); font-size: 13px; word-break: break-all; padding: 6px 8px; background: var(--sunk); border: 1px solid var(--rule); border-radius: var(--radius-sm); margin-top: 6px; }
+  .readonly-note { text-align: center; font-size: 13px; color: var(--muted); }
+
+  /* First-run setup */
+  #setup { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 18px 20px; margin-bottom: 14px; }
+  .setup-top { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+  .setup-top .cat-art svg { width: 116px; height: 90px; }
+  .setup-top h2 { font-size: 22px; margin: 0 0 4px; }
+  .setup-top p { margin: 0; max-width: 70ch; }
+  .setup-steps { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr); gap: 24px; margin-top: 18px; }
+  @media (max-width: 1100px) { .setup-steps { grid-template-columns: 1fr; } }
+  .setup-steps h3 { font-size: 15px; margin: 0 0 8px; }
+  .tool-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--rule); }
+  .tool-row:first-of-type { border-top: 0; }
+  .tool-row .name { flex: 1; }
+  .chip { font-size: 12px; padding: 1px 9px; border-radius: 999px; white-space: nowrap; }
+  .chip.ok { background: var(--working-bg); color: var(--working); }
+  .chip.no { background: var(--idle-bg); color: var(--idle); }
+  .chip.tag { border: 1px solid var(--rule); color: var(--muted); }
+  .chip.unreal { background: var(--action-soft); color: var(--action); font-weight: 700; }
+  .sugg { border-top: 1px solid var(--rule); padding: 9px 0; }
+  .sugg:first-of-type { border-top: 0; }
+  .sugg .top-line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .sugg .path { color: var(--muted); }
+  .sugg .row { margin-top: 6px; }
+  .setup-foot { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--rule); }
+  .tile-actions { display: flex; gap: 8px; margin-top: auto; padding-top: 4px; }
+  .tile-actions button { flex: 1; }
+
+  .add-tile { width: 300px; min-height: 236px; border: 2px dashed var(--rule); border-radius: var(--radius); display: flex; }
+  .add-tile > button.plus { flex: 1; border: 0; background: transparent; color: var(--muted); font-size: 15px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  .add-tile > button.plus span { font-size: 34px; line-height: 1; }
+  .add-tile > button.plus:hover { color: var(--ink); }
+  .add-tile form { width: 100%; padding: 14px; background: var(--surface); border-radius: var(--radius); }
+  .add-tile input[type=text], .add-tile select { width: 100%; }
+
+  /* Panels */
+  .panel { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 16px 18px; margin-top: 18px; }
+  .panel h3 { font-size: 16px; margin-bottom: 6px; }
+  .lbl { font-size: 13px; color: var(--muted); margin: 14px 0 4px; }
+  .req { border-top: 1px solid var(--rule); padding: 10px 0; }
+  .req:first-of-type { border-top: 0; }
+  .urgent { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--blocked-bg); color: var(--blocked); }
+  details.activity summary { cursor: pointer; font-size: 16px; font-weight: 700; }
+  .log-row { display: grid; grid-template-columns: 130px 200px minmax(0, 1fr); gap: 12px; font-size: 13px; padding: 7px 0; border-top: 1px solid var(--rule); }
+  .log-row:first-of-type { margin-top: 10px; }
+  .log-time { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .log-by { color: var(--muted); }
+  @media (max-width: 720px) { .log-row { grid-template-columns: 1fr; gap: 2px; } }
+
+  /* Options drawer */
+  .scrim { position: fixed; inset: 0; background: rgba(15, 18, 22, 0.35); z-index: 10; }
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(480px, 100vw); background: var(--surface); border-left: 1px solid var(--rule); z-index: 11; display: flex; flex-direction: column; }
+  .drawer-head { padding: 14px 18px; background: var(--st-bg); color: var(--st); display: flex; align-items: center; gap: 10px; }
+  .drawer-head .status-word { margin-left: 0; }
+  .drawer-head .spacer { flex: 1; }
+  .drawer-body { overflow-y: auto; padding: 4px 18px 28px; }
+  .drawer-body h2 { font-size: 22px; line-height: 1.25; margin-top: 14px; overflow-wrap: anywhere; }
+  .drawer-body section { border-top: 1px solid var(--rule); margin-top: 16px; padding-top: 4px; }
+  .drawer-body section > h3 { font-size: 15px; margin: 10px 0 6px; }
+  .drawer-body p { margin: 0; }
+  .drawer-body ul { margin: 0; padding-left: 18px; }
+  .start-box { padding: 12px; border-radius: var(--radius-sm); background: var(--sunk); border: 1px solid var(--rule); }
+  textarea.cmd { min-height: 0; height: 104px; font-size: 12px; resize: vertical; }
+  .agent { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--sunk); margin-top: 6px; }
+  .agent span:last-child { color: var(--muted); }
+  .pill { font-size: 12px; padding: 0 7px; border-radius: 999px; border: 1px solid var(--rule); color: var(--muted); }
+  @media (prefers-reduced-motion: no-preference) {
+    .drawer { animation: slide-in 160ms ease-out; }
+    @keyframes slide-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+  }
+
+  /* Documents */
+  .docs-layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 16px; margin-top: 12px; }
+  @media (max-width: 720px) { .docs-layout { grid-template-columns: 1fr; } }
+  .doc-link { display: block; width: 100%; text-align: left; margin-bottom: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .doc-link.active { border-color: var(--action); background: var(--action-soft); }
+  .attach { display: block; width: 100%; margin-bottom: 6px; padding: 5px 12px; border: 1px solid var(--rule); border-radius: var(--radius-sm); color: var(--ink); text-decoration: none; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .attach:hover { border-color: var(--muted); }
+  .attach small { color: var(--muted); }
+  #docs.dropping { outline: 2px dashed var(--action); outline-offset: -6px; }
+  @media (max-width: 640px) { header, main { padding-left: 14px; padding-right: 14px; } #default-folder input { min-width: 0; width: 100%; } }
+
+  /* Chat box */
+  .chatbox { position: fixed; top: 0; right: 0; bottom: 0; width: min(640px, 100vw); background: var(--surface); border-left: 1px solid var(--rule); z-index: 13; display: flex; flex-direction: column; box-shadow: -10px 0 30px rgba(0, 0, 0, 0.10); }
+  .chatbox-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--rule); }
+  .chatbox-head h3 { margin: 0; font-size: 16px; line-height: 1.2; }
+  .chatbox-head .sub { font-size: 12px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; gap: 6px; }
+  .chatbox-head .spacer { flex: 1; }
+  .chatbox-head .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rail); display: inline-block; }
+  .chatbox-head .dot.on { background: var(--working); }
+  .chat-tools { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--rule); font-size: 13px; color: var(--muted); }
+  .chat-tools[hidden] { display: none; }
+  .chat-tools label { display: flex; align-items: center; gap: 6px; }
+  .chat-tools select { font-size: 13px; padding: 3px 6px; max-width: 220px; }
+  .chat-tools .note { flex-basis: 100%; font-size: 12px; }
+  /* Workers: the agents under a project that do its hands-on work */
+  .workers { width: 300px; margin-top: 10px; display: grid; gap: 8px; position: relative; padding-left: 16px; }
+  .workers::before { content: ''; position: absolute; left: 6px; top: -10px; bottom: 18px; border-left: 2px solid var(--rail); }
+  .worker { position: relative; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-sm); padding: 8px 10px; display: grid; gap: 4px; font-size: 13px; }
+  .worker::before { content: ''; position: absolute; left: -11px; top: 16px; width: 10px; border-top: 2px solid var(--rail); }
+  .worker-top { display: flex; align-items: center; gap: 6px; }
+  .worker-top b { font-size: 14px; }
+  .worker-top .wmodel { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .worker .wnow { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .worker .chat { border-top: 0; padding-top: 0; }
+  .worker-actions { display: flex; gap: 6px; }
+  .worker-actions button { flex: 1; font-size: 12px; padding: 2px 6px; }
+  .wdot { width: 8px; height: 8px; border-radius: 50%; background: var(--rail); flex: none; }
+  .wdot.working { background: var(--working); } .wdot.blocked { background: var(--blocked); }
+  .add-worker { font-size: 12px; justify-self: start; }
+  .worker-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--rule); font-size: 14px; }
+  .worker-row:first-of-type { border-top: 0; }
+  .worker-row .grow { flex: 1; }
+  .switch-row { display: flex; align-items: center; gap: 10px; }
+  .chat-banner { margin: 10px 16px 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--quiet-bg); color: var(--quiet); font-size: 13px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .chat-banner span { flex: 1; min-width: 200px; }
+  .chat-log { flex: 1; overflow-y: auto; padding: 16px 16px 10px; display: flex; flex-direction: column; gap: 10px; background: var(--sunk); }
+  .cmsg { max-width: 86%; padding: 9px 13px; border-radius: 14px; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+  .cmsg p { margin: 0 0 6px; } .cmsg p:last-child { margin-bottom: 0; }
+  .cmsg.mine { align-self: flex-end; background: var(--action); color: var(--action-ink); border-bottom-right-radius: 4px; white-space: pre-wrap; }
+  .cmsg.agent { align-self: flex-start; background: var(--surface); border: 1px solid var(--rule); border-bottom-left-radius: 4px; }
+  .cmsg.agent.aside { background: transparent; border-style: dashed; color: var(--muted); font-size: 13px; }
+  .cmsg code { font-family: var(--mono); font-size: 12.5px; background: var(--sunk); padding: 1px 4px; border-radius: 4px; }
+  .cmsg.mine code { background: rgba(255, 255, 255, 0.2); }
+  .cmsg pre { margin: 6px 0; padding: 8px 10px; background: var(--sunk); border-radius: 6px; overflow-x: auto; white-space: pre; font-family: var(--mono); font-size: 12.5px; }
+  .cmsg ul { margin: 2px 0 6px; padding-left: 20px; }
+  .cmsg .more { display: block; margin-top: 6px; font-size: 12px; text-decoration: underline; cursor: pointer; background: none; border: 0; padding: 0; color: inherit; }
+  .cmsg-time { font-size: 11px; color: var(--muted); margin-top: -6px; }
+  .cmsg-time.mine { align-self: flex-end; }
+  /* Messages between agents (and from you through inboxes), in the timeline */
+  .cmsg.handoff { align-self: center; max-width: 92%; background: var(--surface); border: 1px solid var(--rule); border-left: 4px solid var(--rail); border-radius: var(--radius-sm); }
+  .cmsg.handoff.in { border-left-color: var(--action); }
+  .cmsg.handoff.out { border-left-color: var(--working); }
+  .cmsg.handoff .hhead { display: flex; gap: 8px; align-items: baseline; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .cmsg.handoff .hhead b { color: var(--ink); font-weight: 600; }
+  .cmsg.handoff .hhead .unread { color: var(--action); font-weight: 600; }
+  .cmsg.handoff .hhead .when { margin-left: auto; white-space: nowrap; }
+  .cmsg-time.agent { align-self: flex-start; }
+  .csteps { align-self: flex-start; max-width: 86%; font-size: 13px; color: var(--muted); }
+  .csteps summary { cursor: pointer; list-style: none; padding: 2px 0; }
+  .csteps summary::-webkit-details-marker { display: none; }
+  .csteps summary::before { content: '▸  '; }
+  .csteps[open] summary::before { content: '▾  '; }
+  .csteps ul { margin: 4px 0 0; padding-left: 18px; }
+  .csteps li { margin: 2px 0; overflow-wrap: anywhere; }
+  .csteps li.failed { color: var(--blocked); }
+  .csteps li.running { color: var(--working); }
+  .cplan { align-self: flex-start; max-width: 86%; font-size: 13px; padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--rule); background: var(--surface); }
+  .cplan div { margin: 2px 0; }
+  .cplan .done { color: var(--muted); text-decoration: line-through; }
+  .cerr { align-self: stretch; background: var(--blocked-bg); color: var(--blocked); border-radius: var(--radius-sm); padding: 8px 12px; font-size: 13px; }
+  .cthinking { align-self: flex-start; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); padding: 4px 2px; }
+  .cthinking i { width: 7px; height: 7px; border-radius: 50%; background: var(--working); }
+  @media (prefers-reduced-motion: no-preference) {
+    .cthinking i { animation: cpulse 1.2s ease-in-out infinite; }
+    .cthinking i:nth-child(2) { animation-delay: 0.2s; } .cthinking i:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes cpulse { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+    .chatbox { animation: slide-in 160ms ease-out; }
+  }
+  .chat-empty { margin: auto; text-align: center; color: var(--muted); font-size: 14px; max-width: 380px; line-height: 1.5; }
+  .chat-empty b { color: var(--ink); display: block; font-size: 16px; margin-bottom: 6px; }
+  .composer { border-top: 1px solid var(--rule); padding: 10px 12px 4px; display: flex; gap: 8px; align-items: flex-end; background: var(--surface); }
+  .composer textarea { flex: 1; resize: none; min-height: 44px; height: 44px; max-height: 220px; font-family: var(--font); font-size: 14px; line-height: 1.45; padding: 10px 12px; border-radius: 12px; }
+  .composer textarea:focus { outline: 2px solid var(--action); outline-offset: -1px; }
+  .composer button { height: 44px; padding: 0 16px; border-radius: 12px; }
+  .composer-hint { font-size: 11px; color: var(--muted); padding: 2px 14px 10px; background: var(--surface); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Harness hub</h1>
+  <div id="default-folder"></div>
+  <span id="tools"></span>
+  <button id="refresh" type="button">Refresh</button>
+</header>
+<main>
+  <div id="notice" class="msg" role="status" aria-live="polite"></div>
+  <section id="setup" hidden></section>
+  <section id="needs" hidden aria-label="Needs you"></section>
+  <div id="zoombar" class="row">
+    <span class="hint">Ctrl + scroll to zoom. Drag empty space to move around.</span>
+    <button id="zoom-out" class="small" type="button" aria-label="Zoom out">−</button>
+    <span id="zoom-value" class="zv">100%</span>
+    <button id="zoom-in" class="small" type="button" aria-label="Zoom in">+</button>
+    <button id="zoom-fit" class="small" type="button">Fit</button>
+    <button id="zoom-reset" class="small" type="button">Actual size</button>
+  </div>
+  <div id="board-scroll"><div id="board"><p class="msg" style="text-align:center">Loading…</p></div></div>
+  <div id="below"></div>
+  <section id="docs" class="panel" hidden></section>
+</main>
+<div id="drawer-root"></div>
+<script>
+let S = null, lastJson = '', editing = 0;
+let doc = { project: null, file: null, dirty: false, list: [] };
+const notice = document.getElementById('notice');
+let noticeTimer = null;
+
+// ---------- small helpers ----------
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function button(text, cls, onClick) {
+  const b = el('button', cls, text); b.type = 'button';
+  if (onClick) b.addEventListener('click', onClick);
+  return b;
+}
+function say(text, isError) {
+  notice.className = isError ? 'err' : 'msg';
+  notice.textContent = text;
+  clearTimeout(noticeTimer);
+  if (text && !isError) noticeTimer = setTimeout(() => { notice.textContent = ''; }, 6000);
+}
+function RO() { return !!(S && S.readOnly); }
+function pair(a, b) { const d = el('div', 'pair'); d.append(a, b); return d; }
+function sessionGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+function sessionSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
+
+async function api(method, url, data) {
+  const r = await fetch(url, {
+    method,
+    headers: data ? { 'Content-Type': 'application/json' } : {},
+    body: data ? JSON.stringify(data) : undefined,
+  });
+  const j = await r.json().catch(() => ({ error: 'The hub sent a bad response' }));
+  if (!r.ok) throw new Error(j.error || 'Something went wrong');
+  return j;
+}
+
+async function load(force) {
+  try {
+    const s = await api('GET', '/api/state');
+    const j = JSON.stringify(s);
+    if (notice.className === 'err' && notice.dataset.conn) { say(''); delete notice.dataset.conn; }
+    if (editing && !force) return;
+    if (!force && j === lastJson) return;
+    lastJson = j; S = s; render();
+  } catch (e) {
+    notice.dataset.conn = '1';
+    say(location.protocol === 'file:'
+      ? 'This page needs the hub running. Double-click start-hub.cmd in your Harness folder.'
+      : 'Lost contact with the hub. Is the start-hub window still open?', true);
+  }
+}
+
+async function act(fn, okText) {
+  try { await fn(); if (okText) say(okText); await load(true); }
+  catch (e) { say(e.message, true); await load(true); }
+}
+
+function ago(iso) {
+  const t = Date.parse(iso);
+  if (!t) return '';
+  const min = Math.max(0, (Date.now() - t) / 60000);
+  if (min < 1) return 'just now';
+  if (min < 60) return `${Math.round(min)} min ago`;
+  const hr = min / 60;
+  if (hr < 24) return `${Math.round(hr)} hr ago`;
+  const d = Math.round(hr / 24);
+  return d === 1 ? 'yesterday' : `${d} days ago`;
+}
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return; }
+  catch (e) {
+    const t = el('textarea'); t.value = text; t.style.position = 'absolute'; t.style.left = '-9999px';
+    document.body.appendChild(t); t.select();
+    try { document.execCommand('copy'); } finally { t.remove(); }
+  }
+}
+
+// ---------- status and model family ----------
+
+const STATUS = {
+  working: { word: 'Working', color: 'var(--working)', bg: 'var(--working-bg)' },
+  blocked: { word: 'Blocked', color: 'var(--blocked)', bg: 'var(--blocked-bg)' },
+  quiet: { word: 'Quiet', color: 'var(--quiet)', bg: 'var(--quiet-bg)' },
+  idle: { word: 'Idle', color: 'var(--idle)', bg: 'var(--idle-bg)' },
+};
+
+// "Quiet" means marked working, but no agent has checked in for a day.
+function statusOf(p) {
+  const quiet = p.status === 'working' && p.lastCheckIn && Date.now() - Date.parse(p.lastCheckIn) > 24 * 3600 * 1000;
+  return STATUS[quiet ? 'quiet' : p.status] || STATUS.idle;
+}
+
+function paintStatus(node, st) { node.style.setProperty('--st', st.color); node.style.setProperty('--st-bg', st.bg); }
+
+function family(model) {
+  const m = S.modelDetails.find(x => x.name === model);
+  const hay = `${model} ${m ? m.group : ''}`;
+  if (/claude|fable|opus|sonnet|haiku/i.test(hay)) return 'var(--fam-claude)';
+  if (/codex|gpt/i.test(hay)) return 'var(--fam-codex)';
+  if (/gemini/i.test(hay)) return 'var(--fam-gemini)';
+  return 'var(--fam-other)';
+}
+
+function modelLine(model, reasoning) {
+  const line = el('div', 'model');
+  const mark = el('span', 'mark'); mark.style.setProperty('--fam', family(model));
+  line.append(mark, el('span', null, model || 'No orchestrator'));
+  if (reasoning) line.appendChild(el('span', 'level', reasoning));
+  return line;
+}
+
+// ---------- form controls ----------
+
+function trackFocus(node) {
+  node.addEventListener('focus', () => editing++);
+  node.addEventListener('blur', () => { editing = Math.max(0, editing - 1); });
+}
+
+// Models grouped by where they came from: detected tools, agent reports, models.md.
+function modelSelect(current, onChange, opts) {
+  const sel = el('select');
+  sel.setAttribute('aria-label', 'Model');
+  const names = S.modelDetails.map(m => m.name);
+  // An agent paying with an API key isn't limited by what your subscription includes.
+  const apiTools = (opts && opts.apiTools) || [];
+  const open = m => showAllModels() || m.access !== 'unavailable' || apiTools.includes(m.tool);
+  const blocked = n => { const m = S.modelDetails.find(x => x.name === n); return !!m && !open(m); };
+  const shown = S.modelDetails.filter(open);
+  if (!current) { const o = el('option', null, 'Choose a model'); o.value = ''; sel.appendChild(o); }
+  if (current && !names.includes(current)) {
+    const o = el('option', null, `${current} (not available)`); o.value = current; sel.appendChild(o);
+  } else if (current && blocked(current) && !showAllModels()) {
+    const o = el('option', null, `${current} (not on your plan)`); o.value = current; sel.appendChild(o);
+  }
+  const groups = [];
+  shown.forEach(m => { if (!groups.includes(m.group)) groups.push(m.group); });
+  groups.forEach(g => {
+    const og = el('optgroup'); og.label = g;
+    shown.filter(m => m.group === g).forEach(m => {
+      const o = el('option', null, m.name + (m.access === 'unavailable' ? ' (not on your plan)' : '')); o.value = m.name; og.appendChild(o);
+    });
+    sel.appendChild(og);
+  });
+  if (current && blocked(current)) { sel.classList.add('bad'); sel.title = `${current} isn't on your plan. Pick another model.`; }
+  sel.value = current || '';
+  trackFocus(sel);
+  sel.addEventListener('change', () => { if (sel.value) onChange(sel.value); });
+  return sel;
+}
+
+function levelsOf(model) {
+  const m = S.modelDetails.find(x => x.name === model);
+  return m ? m.reasoning : [];
+}
+
+function reasoningSelect(current, model, onChange) {
+  const levels = levelsOf(model).slice();
+  if (!levels.length) return el('span', 'msg', 'No reasoning setting');
+  const sel = el('select');
+  sel.setAttribute('aria-label', 'Reasoning');
+  sel.title = 'Reasoning. Auto lets the tool choose.';
+  if (current && !levels.includes(current)) levels.unshift(current);
+  if (!current) { const o = el('option', null, 'Reasoning'); o.value = ''; sel.appendChild(o); }
+  levels.forEach(l => { const o = el('option', null, l); o.value = l; sel.appendChild(o); });
+  sel.value = current || '';
+  trackFocus(sel);
+  sel.addEventListener('change', () => { if (sel.value) onChange(sel.value); });
+  return sel;
+}
+
+// Shows a value with an Edit button; swaps to an input with Save and Cancel.
+function inlineEdit(container, value, label, renderView, save, allowEmpty, placeholder) {
+  container.innerHTML = '';
+  renderView(container, () => {
+    editing++;
+    container.innerHTML = '';
+    const inp = el('input'); inp.type = 'text'; inp.value = value; inp.style.flex = '1'; inp.setAttribute('aria-label', label);
+    if (placeholder) inp.placeholder = placeholder;
+    const err = el('div', 'err');
+    const ok = button('Save', 'small primary');
+    const cancel = button('Cancel', 'small');
+    const row = el('div', 'row'); row.append(inp, ok, cancel);
+    container.append(row, err);
+    inp.focus(); inp.select();
+    const finish = () => { editing = Math.max(0, editing - 1); };
+    cancel.addEventListener('click', () => { finish(); load(true); });
+    const doSave = async () => {
+      const v = inp.value.trim();
+      if (!v && !allowEmpty) { err.textContent = 'This cannot be empty.'; inp.focus(); return; }
+      ok.disabled = true;
+      try { const text = await save(v); finish(); if (text) say(text); await load(true); }
+      catch (e) { ok.disabled = false; err.textContent = e.message; }
+    };
+    ok.addEventListener('click', doSave);
+    inp.addEventListener('input', () => { err.textContent = ''; });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') doSave(); if (e.key === 'Escape') { e.stopPropagation(); cancel.click(); } });
+  });
+}
+
+// ---------- page ----------
+
+function renderHeader() {
+  const box = document.getElementById('default-folder');
+  if (RO()) {
+    box.innerHTML = ''; box.appendChild(el('span', null, 'Read-only view'));
+    document.getElementById('tools').textContent = '';
+    return;
+  }
+  const f = S.settings.defaultFolder;
+  inlineEdit(box, f, 'Default folder',
+    (c, start) => {
+      const row = el('div', 'row');
+      row.append(el('span', null, 'Default folder'), el('span', 'path', f || 'not set'));
+      if (f && !S.settings.defaultFolderFound) row.append(el('span', 'warn', 'not found on this computer'));
+      row.append(button(f ? 'Change' : 'Set', 'small', start));
+      c.appendChild(row);
+    },
+    async v => { await api('POST', '/api/settings', { defaultFolder: v }); return 'Default folder updated. Projects without their own folder now use it.'; },
+    false, 'D:\\Unreal Projects\\MyGame');
+  const tools = document.getElementById('tools');
+  tools.textContent = S.tools.length
+    ? `Found ${S.tools.map(t => t.label).join(', ')}`
+    : 'No AI tools found. Install Claude Code, Codex or Gemini CLI, or add models to models.md.';
+  tools.title = S.tools.map(t => `${t.label}: ${t.how}, ${t.count} model(s)`).join('\n');
+}
+
+let scrollToEnd = false;
+
+let requestsOpen = sessionGet('requests-open') === '1';
+
+let firstRender = true;
+
+function render() {
+  editing = 0;
+  folderColor = 0;
+  renderHeader();
+  renderSetup();
+  renderNeeds();
+  const v = document.getElementById('board');
+  v.innerHTML = '';
+
+  const top = el('div', 'top');
+  const topLeft = el('div', 'top-left'), topMid = el('div', 'top-mid');
+  top.append(topLeft, topMid, el('div'));
+  v.appendChild(top);
+  const t1 = el('div', 'tier'); t1.appendChild(el('div', 'you', 'You')); topMid.appendChild(t1);
+  topMid.appendChild(el('div', 'stem'));
+
+  const desk = el('div', 'desk');
+  const isDot = S.frontDesk.agent === 'dot';
+  desk.appendChild(el('span', 'desk-title', isDot ? 'Front desk: Dot' : (S.frontDesk.role || 'Front desk')));
+  if (isDot) desk.appendChild(el('span', 'desk-meta', 'in ChatGPT'));
+  else if (RO()) desk.appendChild(modelLine(S.frontDesk.model, S.frontDesk.reasoning));
+  else desk.appendChild(pair(
+    modelSelect(S.frontDesk.model, m => act(() => api('POST', '/api/front-desk', { model: m }), 'Front desk model updated.')),
+    reasoningSelect(S.frontDesk.reasoning, S.frontDesk.model, r => act(() => api('POST', '/api/front-desk', { reasoning: r }), `Front desk reasoning set to ${r}.`))));
+  const pending = S.requests.filter(r => r.decision === 'pending');
+  const badge = button(pending.length ? `${pending.length} waiting on you` : 'No requests', 'badge' + (pending.length ? '' : ' none'), () => {
+    requestsOpen = !requestsOpen; sessionSet('requests-open', requestsOpen ? '1' : '0'); render();
+  });
+  badge.setAttribute('aria-expanded', String(requestsOpen || pending.some(r => r.urgent === 'yes')));
+  desk.appendChild(badge);
+  const fd = S.frontDesk;
+  if (fd.unread) desk.appendChild(el('span', 'desk-meta new', `${fd.unread} new message${fd.unread === 1 ? '' : 's'}`));
+  else if (fd.lastCheckIn) desk.appendChild(el('span', 'desk-meta', `Checked in ${ago(fd.lastCheckIn)}`));
+  if (isDot && !fd.unread && !fd.lastCheckIn) desk.appendChild(el('span', 'desk-meta', 'Hasn\'t checked in yet'));
+  if (!RO() && isDot) {
+    const dotChat = button('Chat', 'small primary', () => openChatBox('__desk', 'Dot'));
+    dotChat.title = 'Messages between you, Dot and the projects, as they happen';
+    desk.appendChild(dotChat);
+    const msgBtn = button('Message Dot', 'small', () => openDrawer('__desk', 'prompt'));
+    msgBtn.title = 'Leave Dot a message in its hub inbox. It reads it on its next check.';
+    msgBtn.dataset.details = '__desk';
+    const opt = button('Options', 'small', () => openDrawer('__desk'));
+    desk.append(msgBtn, opt);
+  } else if (!RO()) {
+    const deskChat = button('Chat', 'small primary', () => openChatBox('__desk', 'Front desk'));
+    deskChat.title = 'Talk to the front desk here in the hub';
+    desk.appendChild(deskChat);
+    const promptBtn = button('Prompt', 'small', () => openDrawer('__desk', 'prompt'));
+    promptBtn.dataset.details = '__desk';
+    desk.appendChild(promptBtn);
+    const opt = button('Options', 'small', () => openDrawer('__desk'));
+    opt.title = 'Model, chat, inbox, and who your front desk is (a model here, or Dot in ChatGPT)';
+    desk.appendChild(opt);
+  }
+  const dc = S.frontDesk.chat;
+  if (dc && dc.exists) {
+    const strip = el('div', 'chat');
+    strip.appendChild(chatLine(dc));
+    if (dc.context) strip.appendChild(chatMeter(dc));
+    desk.appendChild(strip);
+  }
+  if (showCat()) { topLeft.appendChild(catCard()); top.classList.add(showBubble() ? 'with-cat' : 'with-small-cat'); }
+  const t2 = el('div', 'tier'); t2.appendChild(desk); topMid.appendChild(t2);
+
+  if (requestsOpen || pending.some(r => r.urgent === 'yes')) renderRequests(v);
+  v.appendChild(el('div', 'stem'));
+
+  if (!S.projects.length && !RO()) {
+    v.appendChild(el('p', 'msg empty-board', S.settings.defaultFolder
+      ? 'No projects yet. Press + to add your first one.'
+      : 'No projects or folders yet. Set your main folder at the top (or pick one in setup), then press + to add your first project.'));
+  }
+  const grid = el('div', 'projects');
+  const byId = new Map(S.projects.map(p => [p.id, p]));
+  S.layout.forEach(node => grid.appendChild(renderTree(node, byId)));
+  if (!RO()) { grid.appendChild(addTile()); enableReorder(grid); }
+  v.appendChild(grid);
+  const sc = document.getElementById('board-scroll');
+  if (scrollToEnd) { sc.scrollLeft = sc.scrollWidth; scrollToEnd = false; }
+  if (firstRender) { firstRender = false; initialZoom(); }
+
+  const below = document.getElementById('below');
+  below.innerHTML = '';
+  renderActivity(below);
+  if (RO()) below.appendChild(el('p', 'readonly-note', 'This is a read-only view of the board. It updates on its own.'));
+  else renderSettings(below);
+
+  if (drawerId) {
+    if (drawerId === '__desk' || S.projects.some(p => p.id === drawerId) || findWorker(drawerId)) renderDrawer();
+    else closeDrawer();
+  }
+  if (doc.project) {
+    if (!S.projects.some(p => p.id === doc.project)) closeDocs(true);
+    else { refreshDocList(); setDocsTitle(); }
+  }
+}
+
+function renderRequests(v) {
+  const pending = S.requests.filter(r => r.decision === 'pending');
+  const recent = S.requests.filter(r => r.decision !== 'pending').slice(0, 4);
+  const panel = el('div', 'panel');
+  panel.style.maxWidth = '720px'; panel.style.margin = '12px auto 0';
+  panel.appendChild(el('h3', null, pending.length ? 'Waiting on you' : 'Requests'));
+  if (!pending.length) panel.appendChild(el('p', 'msg', 'Nothing is waiting. Requests from orchestrators that the rules file doesn\'t allow will appear here.'));
+  pending.forEach(r => {
+    const row = el('div', 'req');
+    const top = el('div', 'row');
+    if (r.urgent === 'yes') top.appendChild(el('span', 'urgent', 'Urgent'));
+    top.appendChild(el('span', null, `${r.from} on ${r.project_name} wants ${r.wants}`));
+    row.appendChild(top);
+    if (RO()) { panel.appendChild(row); return; }
+    row.appendChild(el('div', 'msg', `Why: ${r.why || '—'}. Cost: ${r.cost || '—'}.${r.needed_by ? ' Needed by ' + r.needed_by + '.' : ''}`));
+    if (r.reason) row.appendChild(el('div', 'msg', `Sent to you because ${r.reason}.`));
+    if (RO()) { panel.appendChild(row); return; }
+    const btns = el('div', 'row'); btns.style.marginTop = '6px';
+    btns.append(
+      button('Approve', 'small primary', () => act(() => api('POST', `/api/requests/${encodeURIComponent(r.id)}/decide`, { decision: 'approved' }), `Approved. ${r.wants} was added to ${r.project_name}.`)),
+      button('Deny', 'small', () => act(() => api('POST', `/api/requests/${encodeURIComponent(r.id)}/decide`, { decision: 'denied' }), 'Denied.')));
+    row.appendChild(btns);
+    panel.appendChild(row);
+  });
+  if (recent.length) {
+    panel.appendChild(el('div', 'lbl', 'Recently decided'));
+    recent.forEach(r => panel.appendChild(el('div', 'msg', `${r.project_name}: ${r.wants} ${r.decision} by ${r.decided_by}`)));
+  }
+  v.appendChild(panel);
+}
+
+// ---------- project tiles ----------
+
+// One node of the folder tree. A folder is a colored panel with the full path,
+// holding the projects that work in exactly that folder (joined by a dashed line).
+// Folders inside it hang below on a line. Anything with the "unit" class can be
+// dragged within its own row: tiles within their folder, folders among their siblings.
+const FOLDER_COLORS = 8;
+let folderColor = 0;
+
+function renderTree(node, byId) {
+  const branch = el('div', 'branch unit');
+  const tn = el('div', 'tnode');
+  branch.appendChild(tn);
+  if (node.type === 'tile') {
+    const p = byId.get(node.id);
+    branch.style.setProperty('--stem', statusOf(p).color);
+    tn.appendChild(tileSlot(p));
+    return branch;
+  }
+  const count = node.ids.length;
+  const panel = el('div', `fpanel fc${folderColor++ % FOLDER_COLORS}` + (count ? '' : ' empty'));
+  const head = el('div', 'fhead');
+  head.title = count > 1 ? `These projects all work in ${node.path}` : node.path;
+  head.appendChild(el('span', 'fpath', node.path));
+  if (node.isDefault) head.appendChild(el('span', 'pill', 'default folder'));
+  head.appendChild(el('span', 'fcount', count ? `${count} project${count === 1 ? '' : 's'} here` : 'Folders below'));
+  if (!RO()) head.addEventListener('mousedown', e => { if (!e.target.closest('button, input, select')) branch.draggable = true; });
+  panel.appendChild(head);
+  if (count) {
+    const tiles = el('div', 'ftiles');
+    node.ids.forEach(id => { const sl = tileSlot(byId.get(id)); sl.classList.add('unit'); tiles.appendChild(sl); });
+    panel.appendChild(tiles);
+  }
+  tn.appendChild(panel);
+  if (node.children.length) {
+    const kids = el('div', 'kids');
+    node.children.forEach(ch => kids.appendChild(renderTree(ch, byId)));
+    tn.appendChild(kids);
+  }
+  return branch;
+}
+
+// ---------- zoom and pan ----------
+
+function localGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function localSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+let zoom = 1;
+
+function setZoom(z, keepCenter) {
+  z = Math.min(1.5, Math.max(0.2, Math.round(z * 100) / 100));
+  const sc = document.getElementById('board-scroll');
+  const cx = (sc.scrollLeft + sc.clientWidth / 2) / zoom, cy = (sc.scrollTop + sc.clientHeight / 2) / zoom;
+  zoom = z;
+  document.getElementById('board').style.setProperty('--z', z);
+  if (keepCenter) { sc.scrollLeft = cx * z - sc.clientWidth / 2; sc.scrollTop = cy * z - sc.clientHeight / 2; }
+  document.getElementById('zoom-value').textContent = Math.round(z * 100) + '%';
+  localSet('hub-zoom', String(z));
+}
+
+// Zooms so the whole tree fits in view.
+function fitZoom() {
+  const b = document.getElementById('board'), sc = document.getElementById('board-scroll');
+  b.style.setProperty('--z', 1);
+  const w = b.offsetWidth, h = b.offsetHeight;
+  zoom = 1;
+  setZoom(Math.min(1, sc.clientWidth / w, sc.clientHeight / h), false);
+  sc.scrollLeft = 0; sc.scrollTop = 0;
+}
+
+function initialZoom() {
+  const saved = Number(localGet('hub-zoom'));
+  if (saved) setZoom(saved, false);
+  else {
+    const b = document.getElementById('board'), sc = document.getElementById('board-scroll');
+    if (b.offsetWidth > sc.clientWidth) fitZoom();
+  }
+  const sc = document.getElementById('board-scroll');
+  sc.scrollLeft = Math.max(0, (sc.scrollWidth - sc.clientWidth) / 2);
+}
+
+(function setupZoom() {
+  const sc = document.getElementById('board-scroll');
+  document.getElementById('zoom-in').addEventListener('click', () => setZoom(zoom * 1.15, true));
+  document.getElementById('zoom-out').addEventListener('click', () => setZoom(zoom / 1.15, true));
+  document.getElementById('zoom-fit').addEventListener('click', fitZoom);
+  document.getElementById('zoom-reset').addEventListener('click', () => setZoom(1, true));
+  sc.addEventListener('wheel', e => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1), true);
+  }, { passive: false });
+  // Drag empty space to move around the tree.
+  let pan = null;
+  sc.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    if (e.target.closest('.tile, .fhead, .desk, .panel, .add-tile, button, select, input, textarea, a')) return;
+    pan = { x: e.clientX, y: e.clientY, l: sc.scrollLeft, t: sc.scrollTop };
+    sc.classList.add('panning');
+    sc.setPointerCapture(e.pointerId);
+  });
+  sc.addEventListener('pointermove', e => {
+    if (!pan) return;
+    sc.scrollLeft = pan.l - (e.clientX - pan.x);
+    sc.scrollTop = pan.t - (e.clientY - pan.y);
+  });
+  const stop = () => { pan = null; sc.classList.remove('panning'); };
+  sc.addEventListener('pointerup', stop);
+  sc.addEventListener('pointercancel', stop);
+})();
+
+function tileSlot(p) {
+  const st = statusOf(p);
+  const slot = el('div', 'slot');
+  slot.dataset.id = p.id;
+  const t = el('article', 'tile');
+  paintStatus(t, st);
+
+  const head = el('div', 'tile-head');
+  head.title = 'Drag to reorder';
+  head.addEventListener('mousedown', e => {
+    if (RO() || e.target.closest('button, input, select')) return;
+    const u = slot.closest('.unit'); if (u) u.draggable = true;
+  });
+  if (!RO()) head.append(el('span', 'grip', '⋮⋮'));
+  else head.title = '';
+  head.append(el('span', 'status-word', st.word));
+  t.appendChild(head);
+
+  t.appendChild(el('h2', 'tile-name', p.name));
+  const body = el('div', 'tile-body');
+  body.appendChild(modelLine(p.orchestrator, levelsOf(p.orchestrator).length ? p.reasoning : ''));
+  body.appendChild(el('p', 'summary', p.summary || 'No summary yet.'));
+  const now = el('p', 'now'); now.append(el('b', null, 'Now: '), document.createTextNode(p.workingOn || '—'));
+  body.appendChild(now);
+
+  const check = el('div', 'checkin', p.lastCheckIn
+    ? `Agent checked in ${ago(p.lastCheckIn)}${p.runningModel && p.runningModel !== p.orchestrator ? `, running ${p.runningModel}` : ''}`
+    : 'No agent has checked in yet');
+  if (p.lastCheckIn) check.title = new Date(p.lastCheckIn).toLocaleString();
+  body.appendChild(check);
+
+  if (p.unread) {
+    const inbox = RO() ? el('div', 'tile-inbox', `${p.unread} new handoff${p.unread === 1 ? '' : 's'}`)
+      : button(`${p.unread} new handoff${p.unread === 1 ? '' : 's'}`, 'tile-inbox', () => openDrawer(p.id, 'handoffs'));
+    body.appendChild(inbox);
+  }
+  if (p.git && p.git.repo && p.git.changed) {
+    body.appendChild(el('div', 'tile-git', `${p.git.changed} uncommitted change${p.git.changed === 1 ? '' : 's'} in its folders`));
+  }
+  const rl = recentList(p);
+  if (rl) body.appendChild(rl);
+
+  const strip = chatStrip(p.id, p.name, p.chat);
+  if (strip) body.appendChild(strip);
+
+  if (RO()) { t.appendChild(body); slot.appendChild(t); const wr = workersRow(p); if (wr) slot.appendChild(wr); return slot; }
+
+  const problems = p.overlaps.length + (p.folder && !p.folderFound ? 1 : 0) + (!p.folder ? 1 : 0);
+  if (problems) body.appendChild(el('div', 'tile-warn', problems === 1 ? '1 folder problem. See options.' : `${problems} folder problems. See options.`));
+
+  const actions = el('div', 'tile-actions');
+  const c = p.chat || {};
+  const chatBtn = button(c.answering ? 'Chat · working' : 'Chat', 'small primary', () => openChatBox(p.id, p.name));
+  chatBtn.title = 'Talk to this orchestrator here in the hub';
+  const startBtn = button(c.running ? 'Window open' : 'Start', 'small', () => startProject(p, startBtn));
+  startBtn.title = c.running ? 'Its chat is open in a PowerShell window. Use Chat to read it, or type in the window.'
+    : 'Open a PowerShell window in the project folder with a new chat';
+  startBtn.disabled = !!(c.running || c.busy || c.answering);
+  const detailsBtn = button('Options', 'small', () => openDrawer(p.id));
+  detailsBtn.dataset.details = p.id;
+  actions.append(chatBtn, startBtn, detailsBtn);
+  body.appendChild(actions);
+  t.appendChild(body);
+  slot.appendChild(t);
+  const wr = workersRow(p);
+  if (wr) slot.appendChild(wr);
+  return slot;
+}
+
+// The project's workers, hanging under its tile like the rest of the tree.
+function workersRow(p) {
+  const ws = p.workers || [];
+  if (!ws.length && RO()) return null;
+  const box = el('div', 'workers');
+  box.setAttribute('aria-label', `${p.name}'s workers`);
+  ws.forEach(w => {
+    const card = el('div', 'worker');
+    const top = el('div', 'worker-top');
+    top.append(el('span', 'wdot ' + (w.status || 'idle')), el('b', null, w.name), el('span', 'wmodel', w.model));
+    top.title = `${w.status || 'idle'}${w.lastCheckIn ? `, checked in ${ago(w.lastCheckIn)}` : ''}`;
+    card.appendChild(top);
+    card.appendChild(el('div', 'wnow', w.workingOn && w.workingOn !== 'Nothing yet.' ? w.workingOn : (w.role ? w.role.split('\n')[0] : 'No task yet')));
+    const c = w.chat || {};
+    if (c.exists && c.context) card.appendChild(chatMeter(c));
+    if (!RO()) {
+      const a = el('div', 'worker-actions');
+      a.append(button(c.answering ? 'Chat · working' : 'Chat', 'primary', () => openChatBox(w.key, `${w.name} (${p.name})`)),
+        (() => { const b = button(c.running ? 'Running' : 'Start', null, () => act(() => api('POST', agentApi(w.key) + '/launch', {}), `Started ${w.name} in a new chat.`)); b.disabled = !!(c.running || c.busy || c.answering); return b; })(),
+        (() => { const b = button('Options', null, () => openDrawer(w.key)); b.dataset.details = w.key; return b; })());
+      card.appendChild(a);
+    }
+    box.appendChild(card);
+  });
+  if (!RO()) box.appendChild(button('+ Add worker', 'small quiet add-worker', () => openDrawer(p.id, 'workers')));
+  return box;
+}
+
+function addTile() {
+  const branch = el('div', 'branch add');  // not a unit: the + tile always stays last
+  const box = el('div', 'add-tile');
+  branch.appendChild(box);
+  const showButton = () => {
+    box.innerHTML = '';
+    const plus = button('', 'plus', showForm);
+    plus.setAttribute('aria-label', 'Add a project');
+    plus.append(el('span', null, '+'), el('div', null, 'Add project'));
+    box.appendChild(plus);
+  };
+  const showForm = () => {
+    editing++;
+    box.innerHTML = '';
+    const form = el('form');
+    form.appendChild(el('h3', null, 'New project'));
+    form.appendChild(el('div', 'lbl', 'Name'));
+    const name = el('input'); name.type = 'text'; name.placeholder = 'Level design';
+    form.appendChild(name);
+    form.appendChild(el('div', 'lbl', 'Orchestrator'));
+    const orch = modelSelect(S.modelDetails[0] ? S.modelDetails[0].name : '', () => fillLevels());
+    const reason = el('select'); reason.setAttribute('aria-label', 'Reasoning');
+    const fillLevels = () => {
+      const levels = levelsOf(orch.value);
+      reason.innerHTML = '';
+      reason.hidden = !levels.length;
+      levels.forEach(l => { const o = el('option', null, l); o.value = l; reason.appendChild(o); });
+      if (levels.includes('medium')) reason.value = 'medium';
+    };
+    fillLevels();
+    form.appendChild(pair(orch, reason));
+    form.appendChild(el('div', 'lbl', 'Main prompt in one sentence'));
+    const summary = el('input'); summary.type = 'text'; summary.placeholder = 'Block out and light the demo level.';
+    form.appendChild(summary);
+    const err = el('div', 'err');
+    const create = button('Create project', 'small primary'); create.type = 'submit';
+    const cancel = button('Cancel', 'small', () => { editing = Math.max(0, editing - 1); showButton(); });
+    const row = el('div', 'row'); row.style.marginTop = '12px'; row.append(create, cancel);
+    form.append(row, err);
+    [name, summary].forEach(i => i.addEventListener('input', () => { err.textContent = ''; }));
+    form.addEventListener('keydown', e => { if (e.key === 'Escape') cancel.click(); });
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!name.value.trim()) { err.textContent = 'Enter a project name.'; name.focus(); return; }
+      if (!orch.value) { err.textContent = 'Choose an orchestrator.'; return; }
+      if (!summary.value.trim()) { err.textContent = 'Describe the project in one sentence.'; summary.focus(); return; }
+      create.disabled = true;
+      try {
+        await api('POST', '/api/projects', { name: name.value.trim(), orchestrator: orch.value, reasoning: reason.hidden ? '' : reason.value, summary: summary.value.trim() });
+        editing = Math.max(0, editing - 1);
+        scrollToEnd = true;
+        say(`Created ${name.value.trim()}. Open its options to fill in folders and the main prompt.`);
+        await load(true);
+      } catch (ex) { create.disabled = false; err.textContent = ex.message; }
+    });
+    box.appendChild(form);
+    name.focus();
+  };
+  showButton();
+  return branch;
+}
+
+// Drag a tile by its colored header, or a group by its folder label. Things move
+// within their own row: tiles inside a group stay in that group, because the group
+// comes from their folders. The order is saved to layout.md.
+function enableReorder(grid) {
+  let dragging = null, before = [];
+  const order = () => [...grid.querySelectorAll('.slot[data-id]')].map(x => x.dataset.id);
+  grid.addEventListener('dragstart', e => {
+    const u = e.target.closest && e.target.closest('.unit[draggable="true"]');
+    if (!u) return;
+    e.stopPropagation();
+    dragging = u; before = order(); editing++;
+    u.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', 'harness-tile');
+  });
+  grid.addEventListener('dragover', e => {
+    if (!dragging) return;
+    e.preventDefault();
+    const sc = document.getElementById('board-scroll');
+    const r = sc.getBoundingClientRect();
+    if (e.clientX < r.left + 60) sc.scrollLeft -= 20;
+    if (e.clientX > r.right - 60) sc.scrollLeft += 20;
+    const box = dragging.parentElement;
+    const others = [...box.children].filter(c => c !== dragging && c.classList.contains('unit'));
+    const next = others.find(c => { const x = c.getBoundingClientRect(); return e.clientX < x.left + x.width / 2; });
+    box.insertBefore(dragging, next || (box === grid ? grid.querySelector('.branch.add') : null));
+  });
+  grid.addEventListener('drop', e => { if (dragging) e.preventDefault(); });
+  grid.addEventListener('dragend', async () => {
+    if (!dragging) return;
+    dragging.classList.remove('dragging');
+    dragging.draggable = false;
+    dragging = null;
+    const after = order();
+    editing = Math.max(0, editing - 1);
+    if (after.join() !== before.join()) await act(() => api('POST', '/api/order', { ids: after }), 'Order saved.');
+    else render();
+  });
+}
+
+// ---------- options drawer ----------
+
+let drawerId = null, drawerReturn = null, drawerScroll = 0, addWorkerOpen = null;
+const drawerRoot = document.getElementById('drawer-root');
+
+function openDrawer(id, focusSection) {
+  drawerId = id;
+  drawerReturn = document.activeElement;
+  drawerScroll = 0;
+  renderDrawer(focusSection, true);
+}
+
+function closeDrawer() {
+  drawerId = null;
+  drawerRoot.innerHTML = '';
+  document.body.style.overflow = '';
+  const back = document.querySelector(`[data-details="${drawerReturn && drawerReturn.dataset ? drawerReturn.dataset.details : ''}"]`);
+  if (back) back.focus();
+}
+
+function section(title) {
+  const s = el('section');
+  s.appendChild(el('h3', null, title));
+  return s;
+}
+
+function renderDrawer(focusSection, opening) {
+  if (drawerId === '__desk') return renderDeskDrawer(focusSection, opening);
+  if (String(drawerId).includes('~')) return renderWorkerDrawer(focusSection, opening);
+  const p = S.projects.find(x => x.id === drawerId);
+  if (!p) { closeDrawer(); return; }
+  const oldBody = drawerRoot.querySelector('.drawer-body');
+  if (oldBody) drawerScroll = oldBody.scrollTop;
+  drawerRoot.innerHTML = '';
+  document.body.style.overflow = 'hidden';
+  const st = statusOf(p);
+  const upd = (fields, text) => act(() => api('POST', `/api/projects/${encodeURIComponent(p.id)}/update`, fields), text);
+
+  const scrim = el('div', 'scrim');
+  scrim.addEventListener('click', closeDrawer);
+  const d = el('aside', 'drawer');
+  d.setAttribute('role', 'dialog');
+  d.setAttribute('aria-modal', 'true');
+  d.setAttribute('aria-label', `${p.name} options`);
+  paintStatus(d, st);
+
+  const head = el('div', 'drawer-head');
+  const close = button('Close', 'small', closeDrawer);
+  head.append(el('span', 'status-word', st.word), el('span', 'spacer'), close);
+  d.appendChild(head);
+
+  const body = el('div', 'drawer-body');
+
+  const nameBox = el('div');
+  inlineEdit(nameBox, p.name, 'Project name',
+    (c, start) => {
+      c.appendChild(el('h2', null, p.name));
+      const r = el('div', 'row'); r.style.marginTop = '6px';
+      r.append(button('Rename', 'small', start), button('Documents', 'small', () => { closeDrawer(); openDocs(p.id, null); }));
+      c.appendChild(r);
+    },
+    async name => {
+      const r = await api('POST', `/api/projects/${encodeURIComponent(p.id)}/rename`, { name });
+      return r.filesChanged.length ? `Renamed. Updated ${r.filesChanged.length} file(s) that mentioned the old name.` : 'Renamed.';
+    });
+  body.appendChild(nameBox);
+
+  const promptSec = promptSection(`p:${p.id}`, 'Prompt this orchestrator',
+    p.chat && p.chat.running ? 'Its chat is open. Your prompt goes to that chat, or you can start a fresh one with it.' : `Start a new ${p.orchestrator || 'agent'} chat with your prompt, or leave it in the inbox for the next chat.`,
+    { launch: `/api/projects/${encodeURIComponent(p.id)}/launch`, message: `/api/projects/${encodeURIComponent(p.id)}/message` },
+    p.orchestrator || 'the orchestrator', 'Block out the tutorial cave first, then tell me how it went.', p.chat, p.id);
+  body.appendChild(promptSec);
+
+  const orch = section('Orchestrator');
+  orch.appendChild(pair(
+    modelSelect(p.orchestrator, m => upd({ orchestrator: m }, `Orchestrator set to ${m}.`), { apiTools: p.billing === 'api' ? keyedTools() : [] }),
+    reasoningSelect(p.reasoning, p.orchestrator, r => upd({ reasoning: r }, `Reasoning set to ${r}.`))));
+  const pb = billingRow(p.id, p.orchestrator, p.billing);
+  if (pb) orch.appendChild(pb);
+  const check = el('p', 'msg', p.lastCheckIn ? `Agent checked in ${ago(p.lastCheckIn)}${p.runningModel ? `, reported model ${p.runningModel}` : ''}.` : 'No agent has checked in yet.');
+  check.style.marginTop = '8px';
+  orch.appendChild(check);
+  body.appendChild(orch);
+
+  body.appendChild(chatSection(p.id, p.name, p.chat, () => { closeDrawer(); openDocs(p.id, 'handoff.md'); }));
+
+  const start = section('Start the orchestrator');
+  start.id = 'drawer-start';
+  start.appendChild(startBox(p.launch, { who: p.orchestrator, place: p.folder ? 'the project folder' : 'a session', onStart: btn => startProject(p, btn) }));
+  body.appendChild(start);
+
+  const mp = section('Main prompt');
+  const sum = el('div');
+  inlineEdit(sum, p.summary, 'Main prompt summary',
+    (c, startEdit) => {
+      c.appendChild(el('p', null, p.summary || 'No summary yet.'));
+      const r = el('div', 'row'); r.style.marginTop = '8px';
+      r.append(button('Open main prompt', 'small primary', () => { closeDrawer(); openDocs(p.id, p.promptDoc); }), button('Edit summary', 'small', startEdit));
+      c.appendChild(r);
+    },
+    async summary => { await api('POST', `/api/projects/${encodeURIComponent(p.id)}/update`, { summary }); return 'Summary updated.'; });
+  mp.appendChild(sum);
+  body.appendChild(mp);
+
+  const now = section('Working on');
+  now.appendChild(el('p', null, p.workingOn || '—'));
+  body.appendChild(now);
+
+  const hand = section('Handoffs');
+  hand.id = 'drawer-handoffs';
+  hand.appendChild(el('div', 'lbl', 'Needs and gives'));
+  if (p.handoffs.length) { const ul = el('ul'); p.handoffs.forEach(h => ul.appendChild(el('li', null, h))); hand.appendChild(ul); }
+  else hand.appendChild(el('p', 'msg', 'None listed on the card.'));
+  hand.appendChild(el('div', 'lbl', p.unread ? `Inbox (${p.unread} new)` : 'Inbox'));
+  if (!p.inbox.length) hand.appendChild(el('p', 'msg', 'No messages from other projects yet.'));
+  p.inbox.forEach(h => {
+    const box = el('div', 'handoff' + (h.status === 'unread' ? ' unread' : ''));
+    const meta = el('div', 'meta');
+    meta.appendChild(el('span', null, `From ${h.fromName}, ${ago(h.created)}${h.status === 'unread' ? ', not read yet' : ''}`));
+    meta.appendChild(button(h.status === 'unread' ? 'Mark read' : 'Mark unread', 'small quiet',
+      () => act(() => api('POST', `/api/handoffs/${encodeURIComponent(h.id)}/mark`, { status: h.status === 'unread' ? 'read' : 'unread' }))));
+    box.append(meta, el('p', null, h.message));
+    hand.appendChild(box);
+  });
+  const others = S.projects.filter(x => x.id !== p.id);
+  if (others.length) {
+    hand.appendChild(el('div', 'lbl', 'Send a handoff'));
+    const to = el('select'); to.setAttribute('aria-label', 'Send to');
+    others.forEach(o => { const opt = el('option', null, o.name); opt.value = o.id; to.appendChild(opt); });
+    trackFocus(to);
+    const msgBox = el('textarea', 'note'); msgBox.placeholder = 'Icons are ready in Content/UI/Icons.'; msgBox.setAttribute('aria-label', 'Message');
+    trackFocus(msgBox);
+    const err = el('div', 'err');
+    const sendBtn = button('Send', 'small primary', async () => {
+      if (!msgBox.value.trim()) { err.textContent = 'Write a message first.'; msgBox.focus(); return; }
+      sendBtn.disabled = true;
+      try {
+        await api('POST', `/api/projects/${encodeURIComponent(p.id)}/handoff`, { to: to.value, message: msgBox.value });
+        msgBox.value = '';
+        editing = 0;
+        say(`Handoff sent to ${to.options[to.selectedIndex].text}.`);
+        await load(true);
+      } catch (e) { err.textContent = e.message; sendBtn.disabled = false; }
+    });
+    msgBox.addEventListener('input', () => { err.textContent = ''; });
+    const r = el('div', 'row'); r.style.marginTop = '6px'; r.append(el('span', 'msg', 'To'), to);
+    const r2 = el('div', 'row'); r2.style.marginTop = '6px'; r2.appendChild(sendBtn);
+    hand.append(r, msgBox, r2, err);
+  }
+  body.appendChild(hand);
+
+  if (p.git && p.git.repo) {
+    const g = section('Uncommitted changes');
+    if (!p.git.changed) g.appendChild(el('p', 'msg', 'Nothing uncommitted in this project\'s folders.'));
+    else {
+      g.appendChild(el('p', null, `${p.git.changed} file${p.git.changed === 1 ? '' : 's'} changed or new in this project's folders.`));
+      const ul = el('ul'); ul.style.marginTop = '6px';
+      p.git.files.forEach(f => { const li = el('li'); li.append(el('span', 'path', f.path), document.createTextNode(` (${f.code === '??' ? 'new' : f.code === 'M' ? 'changed' : f.code === 'D' ? 'deleted' : f.code})`)); ul.appendChild(li); });
+      if (p.git.changed > p.git.files.length) ul.appendChild(el('li', 'msg', `and ${p.git.changed - p.git.files.length} more`));
+      g.appendChild(ul);
+    }
+    body.appendChild(g);
+  }
+
+  const folder = section('Folder');
+  const folderBox = el('div');
+  inlineEdit(folderBox, p.usesDefaultFolder ? '' : p.folder, 'Project folder',
+    (c, startEdit) => {
+      const r = el('div', 'row');
+      r.append(el('span', 'path', p.folder || 'No folder. Set a default folder at the top.'));
+      if (p.folder) r.append(el('span', 'pill', p.usesDefaultFolder ? 'default' : 'own folder'));
+      c.appendChild(r);
+      if (p.folder && !p.folderFound) c.appendChild(el('div', 'warn', 'Not found on this computer.'));
+      const btns = el('div', 'row'); btns.style.marginTop = '8px';
+      btns.append(button(p.usesDefaultFolder ? 'Use another folder' : 'Change', 'small', startEdit));
+      if (!p.usesDefaultFolder) btns.append(button('Use default', 'small', () => upd({ folder: '' }, 'This project now uses the default folder.')));
+      c.appendChild(btns);
+    },
+    async val => { await api('POST', `/api/projects/${encodeURIComponent(p.id)}/update`, { folder: val }); return val ? 'Project folder updated.' : 'This project now uses the default folder.'; },
+    true, S.settings.defaultFolder || 'D:\\Unreal Projects\\MyGame');
+  folder.appendChild(folderBox);
+
+  folder.appendChild(el('div', 'lbl', 'Sub-folders it owns'));
+  const subBox = el('div');
+  inlineEdit(subBox, p.folders.join(', '), 'Sub-folders, separated by commas',
+    (c, startEdit) => {
+      if (!p.folderPaths.length) c.appendChild(el('p', 'msg', 'None. The whole folder is the project\'s.'));
+      p.folderPaths.forEach(f => {
+        const r = el('div', 'row');
+        const t = el('span', 'path', f.path); t.title = f.full;
+        r.appendChild(t);
+        if (p.folder && !f.found) r.appendChild(el('span', 'warn', 'not found'));
+        c.appendChild(r);
+      });
+      p.overlaps.forEach(o => c.appendChild(el('div', 'warn',
+        o.folder === o.theirFolder ? `${o.folder} is also owned by ${o.project}.` : `${o.folder} overlaps ${o.project}'s ${o.theirFolder}.`)));
+      const btns = el('div', 'row'); btns.style.marginTop = '8px';
+      btns.append(button('Edit sub-folders', 'small', startEdit));
+      c.appendChild(btns);
+    },
+    async val => { await api('POST', `/api/projects/${encodeURIComponent(p.id)}/update`, { folders: val }); return 'Sub-folders updated.'; },
+    true, 'Content/UI, Source/UI');
+  folder.appendChild(subBox);
+  body.appendChild(folder);
+
+  const ws = p.workers || [];
+  const team = section(`Workers (${ws.length})`);
+  team.id = 'drawer-workers';
+  const ho = el('div', 'switch-row');
+  const hoText = el('p', 'msg', p.handsOff
+    ? `Hands-off: ${p.orchestrator || 'the orchestrator'} plans and hands tasks to workers, and can't edit files itself.`
+    : `${p.orchestrator || 'The orchestrator'} may edit files itself, and can also hand tasks to workers.`);
+  hoText.style.flex = '1'; hoText.style.margin = '0';
+  ho.append(hoText, button(p.handsOff ? 'Let it edit files' : 'Make it hands-off', 'small',
+    () => upd({ handsOff: !p.handsOff }, p.handsOff ? `${p.name}'s orchestrator may edit files again. Takes effect in its next chat.` : `${p.name}'s orchestrator is hands-off. Takes effect in its next chat.`)));
+  team.appendChild(ho);
+  const wl = el('div'); wl.style.marginTop = '10px';
+  if (!ws.length) wl.appendChild(el('p', 'msg', 'No workers yet. Add one below, or approve the orchestrator\'s request for one.'));
+  ws.forEach(w => {
+    const r = el('div', 'worker-row');
+    r.append(el('span', 'wdot ' + (w.status || 'idle')), el('span', 'grow', `${w.name}, ${w.model}`), button('Options', 'small', () => openDrawer(w.key)));
+    wl.appendChild(r);
+  });
+  team.appendChild(wl);
+  team.appendChild(addWorkerForm(p));
+  if (p.agents.length) {
+    team.appendChild(el('p', 'msg', 'Older entries on the card: ' + p.agents.map(a => `${a.name}${a.kind ? ` (${a.kind})` : ''}`).join(', ') + '.'));
+  }
+  body.appendChild(team);
+
+  const rm = section('Remove from the hub');
+  rm.appendChild(el('p', 'msg', `Takes ${p.name} off the board. Nothing on your computer is deleted: its folders stay exactly as they are, and its card and documents are kept in the hub's removed folder, so you can restore it from Settings.` +
+    (p.chat && p.chat.running ? ' Its open chat window will be closed.' : '')));
+  const rmBtn = sureButton('Remove project', 'Remove it?', async () => {
+    try {
+      await api('POST', `/api/projects/${encodeURIComponent(p.id)}/remove`);
+      closeDrawer();
+      say(`Removed ${p.name} from the hub. Its folders weren't touched. Restore it from Settings.`);
+    } catch (e) { say(e.message, true); }
+    await load(true);
+  });
+  rmBtn.classList.add('small');
+  const rmRow = el('div', 'row'); rmRow.style.marginTop = '8px'; rmRow.appendChild(rmBtn);
+  rm.appendChild(rmRow);
+  body.appendChild(rm);
+
+  d.appendChild(body);
+  d.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); closeDrawer(); return; }
+    if (e.key !== 'Tab') return;
+    const f = [...d.querySelectorAll('button, select, input, textarea, a[href]')].filter(x => !x.disabled && x.offsetParent !== null);
+    if (!f.length) return;
+    if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  });
+  drawerRoot.append(scrim, d);
+  body.scrollTop = drawerScroll;
+  if (!opening) return;
+  if (focusSection === 'start' || focusSection === 'handoffs') {
+    const target = focusSection === 'start' ? start : hand;
+    target.scrollIntoView({ block: 'start' });
+    const b = target.querySelector(focusSection === 'start' ? 'button' : 'select, textarea, button');
+    if (b) b.focus();
+  } else if (focusSection === 'prompt') promptSec.querySelector('textarea').focus();
+  else if (focusSection === 'workers') {
+    team.scrollIntoView({ block: 'start' });
+    const det = team.querySelector('details'); if (det) { det.open = true; const i = det.querySelector('input'); if (i) i.focus(); }
+  }
+  else close.focus();
+}
+
+// ---------- prompting ----------
+
+// What you've typed but not sent yet, so a refresh doesn't lose it.
+const drafts = {};
+
+function promptSection(key, title, intro, urls, name, placeholder, chat, chatKey) {
+  chat = chat || {};
+  const s = section(title);
+  s.appendChild(el('p', 'msg', intro));
+  const ta = el('textarea', 'note prompt');
+  ta.value = drafts[key] || '';
+  ta.placeholder = placeholder;
+  ta.setAttribute('aria-label', title);
+  ta.style.marginTop = '8px';
+  trackFocus(ta);
+  const err = el('div', 'err');
+  ta.addEventListener('input', () => { drafts[key] = ta.value; err.textContent = ''; });
+  const send = async (btn, url, body, done) => {
+    const text = ta.value.trim();
+    if (!text) { err.textContent = 'Write a prompt first.'; ta.focus(); return; }
+    btn.disabled = true;
+    try {
+      await api('POST', url, body(text));
+      drafts[key] = ''; ta.value = ''; editing = 0;
+      say(done);
+      if (key === 'desk') catAcknowledge();
+      await load(true);
+    } catch (e) { err.textContent = e.message; }
+    finally { btn.disabled = false; }
+  };
+  // While its chat is open, your prompt goes to that chat's inbox; otherwise it starts a new chat.
+  const inboxB = button('Send to its chat', chat.running ? 'small primary' : 'small', () => send(inboxB, urls.message, t => ({ message: t }),
+    `Sent to ${name}'s inbox. Its open chat reads it the next time it checks.`));
+  inboxB.title = 'Goes to its inbox, which the open chat checks after each step';
+  let startB;
+  if (chat.running) {
+    startB = sureButton('Fresh chat with this', 'Close the open one?', async () => {
+      const text = ta.value.trim();
+      if (!text) { err.textContent = 'Write a prompt first.'; startB.disabled = false; return; }
+      drafts[key] = '';
+      await resetChat(chatKey, name, false, text);
+    });
+    startB.classList.add('small');
+  } else {
+    startB = button('Start a chat with this', 'small primary', () => send(startB, urls.launch, t => ({ prompt: t }),
+      `Started ${name} in a new chat with your prompt.`));
+  }
+  if (chat.busy) { startB.disabled = true; inboxB.disabled = true; }
+  const r = el('div', 'row'); r.style.marginTop = '8px';
+  if (!urls.launch) { inboxB.textContent = 'Send to its inbox'; inboxB.className = 'small primary'; inboxB.title = 'Dot reads its inbox the next time it checks the hub'; r.append(inboxB); }
+  else r.append(chat.running ? inboxB : startB, chat.running ? startB : inboxB);
+  s.append(ta, r, err);
+  return s;
+}
+
+async function startDesk(btn) {
+  if (btn) btn.disabled = true;
+  try {
+    await api('POST', '/api/front-desk/launch', {});
+    say(`Started the front desk (${S.frontDesk.model}) in a new PowerShell window.`);
+    await load(true);
+  } catch (e) { say(e.message, true); }
+  finally { if (btn) btn.disabled = false; }
+}
+
+// The front desk's panel: prompt it, pick its model, start it, read its inbox.
+function addWorkerForm(p) {
+  const box = el('details');
+  box.style.marginTop = '10px';
+  if (addWorkerOpen === p.id) box.open = true;
+  box.addEventListener('toggle', () => { addWorkerOpen = box.open ? p.id : null; });
+  box.appendChild(el('summary', null, 'Add a worker'));
+  const form = el('form');
+  const name = el('input'); name.type = 'text'; name.placeholder = 'Blueprint coder'; name.setAttribute('aria-label', 'Worker name');
+  const role = el('textarea'); role.rows = 3; role.style.minHeight = '0'; role.style.height = '80px'; role.placeholder = 'Builds the UMG widgets for the HUD and menus. Follows the style guide in docs.'; role.setAttribute('aria-label', 'Its role');
+  const model = modelSelect('', () => fill());
+  const reason = el('select'); reason.setAttribute('aria-label', 'Reasoning');
+  const fill = () => {
+    const levels = levelsOf(model.value);
+    reason.innerHTML = ''; reason.hidden = !levels.length;
+    levels.forEach(l => { const o = el('option', null, l); o.value = l; reason.appendChild(o); });
+    if (levels.includes('medium')) reason.value = 'medium';
+  };
+  fill();
+  const folders = el('input'); folders.type = 'text'; folders.placeholder = (p.folders || []).join(', ') || 'Source/UI, Content/UI';
+  folders.setAttribute('aria-label', 'Folders it may change');
+  [name, role, folders].forEach(trackFocus);
+  [name, folders].forEach(i => { i.style.width = '100%'; });
+  const err = el('div', 'err');
+  const add = button('Add worker', 'small primary'); add.type = 'submit';
+  form.append(el('div', 'lbl', 'Name'), name, el('div', 'lbl', 'What it does'), role, el('div', 'lbl', 'Model'), pair(model, reason),
+    el('div', 'lbl', 'Folders it may change, inside the project folder (leave empty for the whole project)'), folders);
+  const row = el('div', 'row'); row.style.marginTop = '10px'; row.appendChild(add);
+  form.append(row, err);
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!name.value.trim()) { err.textContent = 'Give the worker a name.'; name.focus(); return; }
+    if (!model.value) { err.textContent = 'Choose a model.'; return; }
+    add.disabled = true;
+    try {
+      await api('POST', `/api/projects/${encodeURIComponent(p.id)}/workers`, { name: name.value.trim(), role: role.value, model: model.value, reasoning: reason.hidden ? '' : reason.value, folders: folders.value });
+      addWorkerOpen = null;
+      say(`Added ${name.value.trim()} to ${p.name}. The orchestrator can hand it tasks now.`);
+      await load(true);
+    } catch (ex) { add.disabled = false; err.textContent = ex.message; }
+  });
+  box.appendChild(form);
+  return box;
+}
+
+function renderWorkerDrawer(focusSection, opening) {
+  const found = findWorker(drawerId);
+  if (!found) { closeDrawer(); return; }
+  const { p, w } = found;
+  const oldBody = drawerRoot.querySelector('.drawer-body');
+  if (oldBody) drawerScroll = oldBody.scrollTop;
+  drawerRoot.innerHTML = '';
+  document.body.style.overflow = 'hidden';
+  const upd = (fields, text) => act(() => api('POST', agentApi(w.key) + '/update', fields), text);
+  const scrim = el('div', 'scrim');
+  scrim.addEventListener('click', closeDrawer);
+  const d = el('aside', 'drawer');
+  d.setAttribute('role', 'dialog');
+  d.setAttribute('aria-modal', 'true');
+  d.setAttribute('aria-label', `${w.name}, a worker on ${p.name}`);
+  paintStatus(d, w.status === 'working' ? STATUS.working : w.status === 'blocked' ? STATUS.blocked : STATUS.idle);
+  const head = el('div', 'drawer-head');
+  const close = button('Close', 'small', closeDrawer);
+  head.append(el('span', null, `Worker on ${p.name}`), el('span', 'spacer'), button(`Back to ${p.name}`, 'small quiet', () => openDrawer(p.id)), close);
+  d.appendChild(head);
+  const body = el('div', 'drawer-body');
+  const title = el('h2', null, w.name); title.style.marginTop = '0';
+  body.appendChild(title);
+  body.appendChild(el('p', 'msg', `${w.status || 'idle'}${w.workingOn && w.workingOn !== 'Nothing yet.' ? `: ${w.workingOn}` : ''}. ${w.lastCheckIn ? `Checked in ${ago(w.lastCheckIn)}.` : 'Hasn\'t checked in yet.'}`));
+
+  const roleSec = section('What it does');
+  const role = el('textarea'); role.rows = 4; role.style.minHeight = '0'; role.style.height = '96px'; role.value = w.role === 'Not written yet.' ? '' : w.role; trackFocus(role);
+  role.setAttribute('aria-label', 'What this worker does');
+  const rr = el('div', 'row'); rr.style.marginTop = '8px';
+  rr.appendChild(button('Save', 'small', () => upd({ role: role.value }, 'Role saved. Its next chat reads it.')));
+  roleSec.append(role, rr);
+  body.appendChild(roleSec);
+
+  const model = section('Model');
+  model.appendChild(pair(
+    modelSelect(w.model, m => upd({ model: m }, `${w.name} now uses ${m}.`), { apiTools: w.billing === 'api' ? keyedTools() : [] }),
+    reasoningSelect(w.reasoning, w.model, r => upd({ reasoning: r }, `${w.name}'s reasoning set to ${r}.`))));
+  const wb = billingRow(w.key, w.model, w.billing);
+  if (wb) model.appendChild(wb);
+  body.appendChild(model);
+
+  const fold = section('Folders it may change');
+  const fi = el('input'); fi.type = 'text'; fi.style.width = '100%'; fi.value = (w.folders || []).join(', '); fi.placeholder = 'Leave empty for the whole project folder'; trackFocus(fi);
+  fi.setAttribute('aria-label', 'Folders');
+  const fr = el('div', 'row'); fr.style.marginTop = '8px';
+  fr.appendChild(button('Save folders', 'small', () => upd({ folders: fi.value }, 'Folders saved.')));
+  fold.append(el('p', 'msg', `Inside ${p.folder || 'the project folder'}.`), fi, fr);
+  (w.folderPaths || []).filter(x => !x.found).forEach(x => fold.appendChild(el('p', 'warn', `${x.full} was not found.`)));
+  body.appendChild(fold);
+
+  const promptSec = promptSection(w.key, `Prompt ${w.name}`,
+    w.chat && w.chat.running ? 'Its chat is open. Your prompt goes to that chat, or you can start a fresh one with it.' : 'Start a new chat with your prompt, or leave it in the inbox for the next chat.',
+    { launch: agentApi(w.key) + '/launch', message: agentApi(w.key) + '/message' },
+    w.name, 'Make the health bar shrink smoothly, then report back.', w.chat, w.key);
+  body.appendChild(promptSec);
+
+  body.appendChild(chatSection(w.key, w.name, w.chat, null));
+
+  const start = section('Start this worker');
+  start.appendChild(startBox(w.launch, { who: w.model, place: p.folder || 'the project folder', onStart: () => act(() => api('POST', agentApi(w.key) + '/launch', {}), `Started ${w.name} in a new chat.`) }));
+  body.appendChild(start);
+
+  const inbox = section(w.unread ? `Inbox (${w.unread} new)` : 'Inbox');
+  if (!w.inbox.length) inbox.appendChild(el('p', 'msg', 'No tasks or messages yet. Its orchestrator\'s tasks arrive here.'));
+  w.inbox.forEach(h => {
+    const hb = el('div', 'handoff' + (h.status === 'unread' ? ' unread' : ''));
+    const meta = el('div', 'meta');
+    meta.appendChild(el('span', null, `From ${h.fromName}, ${ago(h.created)}${h.status === 'unread' ? ', not read yet' : ''}`));
+    hb.append(meta, el('p', null, h.message));
+    inbox.appendChild(hb);
+  });
+  body.appendChild(inbox);
+
+  const rm = section('Remove this worker');
+  rm.appendChild(el('p', 'msg', 'Takes it off the project. No files on your computer are deleted; its record is kept in the hub\'s removed folder.' + (w.chat && w.chat.running ? ' Its open chat window will be closed.' : '')));
+  const rmBtn = sureButton('Remove worker', 'Remove it?', async () => {
+    try { await api('POST', agentApi(w.key) + '/remove', {}); closeDrawer(); say(`Removed ${w.name} from ${p.name}.`); } catch (e) { say(e.message, true); }
+    await load(true);
+  });
+  rmBtn.classList.add('small');
+  const rmRow = el('div', 'row'); rmRow.style.marginTop = '8px'; rmRow.appendChild(rmBtn);
+  rm.appendChild(rmRow);
+  body.appendChild(rm);
+
+  d.appendChild(body);
+  d.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); closeDrawer(); } });
+  drawerRoot.append(scrim, d);
+  body.scrollTop = drawerScroll;
+  if (!opening) return;
+  if (focusSection === 'prompt') promptSec.querySelector('textarea').focus();
+  else close.focus();
+}
+
+function renderDeskDrawer(focusSection, opening) {
+  const fd = S.frontDesk;
+  const oldBody = drawerRoot.querySelector('.drawer-body');
+  if (oldBody) drawerScroll = oldBody.scrollTop;
+  drawerRoot.innerHTML = '';
+  document.body.style.overflow = 'hidden';
+  const scrim = el('div', 'scrim');
+  scrim.addEventListener('click', closeDrawer);
+  const d = el('aside', 'drawer');
+  d.setAttribute('role', 'dialog');
+  d.setAttribute('aria-modal', 'true');
+  d.setAttribute('aria-label', 'Front desk');
+  paintStatus(d, STATUS.idle);
+  const head = el('div', 'drawer-head');
+  const close = button('Close', 'small', closeDrawer);
+  head.append(el('span', null, 'Front desk'), el('span', 'spacer'), close);
+  d.appendChild(head);
+
+  const body = el('div', 'drawer-body');
+  const deskTitle = el('div', 'drawer-cat');
+  if (showCat()) { const art = el('div', 'cat-art'); art.appendChild(catSvg()); deskTitle.appendChild(art); }
+  const tt = el('div'); tt.append(el('h2', null, 'Front desk'), el('p', 'msg cat-says', CAT_SAYS[catPlayer.mood || catMood()]));
+  tt.querySelector('h2').style.marginTop = '0';
+  deskTitle.appendChild(tt);
+  body.appendChild(deskTitle);
+  const intro = el('p', 'msg', 'Your front desk keeps track of every project, answers your questions about them, passes your instructions to the right orchestrator, and tells you which requests need your OK. It works in your Harness folder and never changes project files itself.');
+  intro.style.marginTop = '6px';
+  body.appendChild(intro);
+
+  const isDot = fd.agent === 'dot';
+  const who = section('Who is your front desk');
+  const whoRow = el('div', 'row');
+  const dotBtn = button('Dot, in ChatGPT', 'small' + (isDot ? ' primary' : ''), () => act(() => api('POST', '/api/front-desk', { agent: 'dot' }), 'Dot is your front desk. Paste the rules below into Dot.'));
+  const hubBtn = button('A model the hub starts', 'small' + (isDot ? '' : ' primary'), () => act(() => api('POST', '/api/front-desk', { agent: 'hub' }), 'The front desk is a model the hub starts again.'));
+  dotBtn.setAttribute('aria-pressed', String(isDot)); hubBtn.setAttribute('aria-pressed', String(!isDot));
+  whoRow.append(dotBtn, hubBtn);
+  who.appendChild(whoRow);
+  if (isDot) {
+    who.appendChild(el('p', 'msg', `Dot works in ChatGPT and checks the hub through its harness tools. The hub can't start or message Dot directly, so Dot reads its inbox here every ${fd.checkEvery} minutes. Anything urgent still reaches your phone.`));
+    const every = el('div', 'row'); every.style.marginTop = '8px';
+    const mins = el('input'); mins.type = 'number'; mins.min = '5'; mins.max = '240'; mins.value = String(fd.checkEvery); mins.style.width = '80px';
+    mins.setAttribute('aria-label', 'Minutes between checks'); trackFocus(mins);
+    every.append(el('span', 'msg', 'Check every'), mins, el('span', 'msg', 'minutes'),
+      button('Save', 'small', () => act(() => api('POST', '/api/front-desk', { checkEvery: Number(mins.value) }), `Dot's rules now say every ${mins.value} minutes. Copy them into Dot again.`)));
+    who.appendChild(every);
+    who.appendChild(el('h4', null, 'Rules to paste into Dot'));
+    const rules = el('textarea'); rules.readOnly = true; rules.value = fd.dotRules; rules.style.minHeight = '0'; rules.style.height = '220px';
+    rules.setAttribute('aria-label', 'Rules for Dot');
+    const rr = el('div', 'row'); rr.style.marginTop = '8px';
+    rr.appendChild(button('Copy the rules', 'small primary', async () => {
+      try { await navigator.clipboard.writeText(fd.dotRules); say('Copied. Paste them into Dot\'s instructions or custom rules in ChatGPT.'); }
+      catch (e) { rules.select(); say('Press Ctrl+C to copy the selected rules.'); }
+    }));
+    who.append(rules, rr);
+    who.appendChild(el('p', 'msg', fd.lastCheckIn ? `Dot last checked the hub ${ago(fd.lastCheckIn)}.` : 'Dot hasn\'t checked the hub yet. Once you paste the rules, ask Dot to check now.'));
+  }
+  body.appendChild(who);
+
+  const promptSec = promptSection('desk', isDot ? 'Message Dot' : 'Prompt the front desk',
+    isDot ? `Leaves Dot a message in its hub inbox. Dot reads it on its next check, within ${fd.checkEvery} minutes. For anything quicker, message Dot in ChatGPT.`
+      : fd.chat && fd.chat.running ? 'Its chat is open. Your prompt goes to that chat, or you can start a fresh one with it.' : 'Start a new chat with your prompt, or leave it in the inbox for the next chat.',
+    { launch: isDot ? null : '/api/front-desk/launch', message: '/api/front-desk/message' },
+    'the front desk', 'How is every project doing? Tell Level design to start on the tutorial cave.', fd.chat, '__desk');
+  body.appendChild(promptSec);
+
+  const model = section('Model');
+  if (isDot) model.hidden = true;
+  model.appendChild(pair(
+    modelSelect(fd.model, m => act(() => api('POST', '/api/front-desk', { model: m }), 'Front desk model updated.'), { apiTools: fd.billing === 'api' ? keyedTools() : [] }),
+    reasoningSelect(fd.reasoning, fd.model, r => act(() => api('POST', '/api/front-desk', { reasoning: r }), `Front desk reasoning set to ${r}.`))));
+  const fb = isDot ? null : billingRow('__desk', fd.model, fd.billing);
+  if (fb) model.appendChild(fb);
+  const check = el('p', 'msg', fd.lastCheckIn ? `Checked in ${ago(fd.lastCheckIn)}${fd.runningModel ? `, reported model ${fd.runningModel}` : ''}.` : 'The front desk hasn\'t checked in yet.');
+  check.style.marginTop = '8px';
+  model.appendChild(check);
+  body.appendChild(model);
+
+  if (!isDot) body.appendChild(chatSection('__desk', 'The front desk', fd.chat, null));
+
+  const start = section('Start the front desk');
+  if (isDot) start.hidden = true;
+  start.appendChild(startBox(fd.launch, { who: fd.model, place: 'your Harness folder', onStart: startDesk }));
+  body.appendChild(start);
+
+  const inbox = section(fd.unread ? `Inbox (${fd.unread} new)` : 'Inbox');
+  if (!fd.inbox.length) inbox.appendChild(el('p', 'msg', 'No messages yet. Orchestrators and you can send the front desk messages here.'));
+  fd.inbox.forEach(h => {
+    const box = el('div', 'handoff' + (h.status === 'unread' ? ' unread' : ''));
+    const meta = el('div', 'meta');
+    meta.appendChild(el('span', null, `From ${h.fromName}, ${ago(h.created)}${h.status === 'unread' ? ', not read yet' : ''}`));
+    meta.appendChild(button(h.status === 'unread' ? 'Mark read' : 'Mark unread', 'small quiet',
+      () => act(() => api('POST', `/api/handoffs/${encodeURIComponent(h.id)}/mark`, { status: h.status === 'unread' ? 'read' : 'unread' }))));
+    box.append(meta, el('p', null, h.message));
+    inbox.appendChild(box);
+  });
+  body.appendChild(inbox);
+
+  d.appendChild(body);
+  d.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); closeDrawer(); return; }
+    if (e.key !== 'Tab') return;
+    const f = [...d.querySelectorAll('button, select, input, textarea, a[href]')].filter(x => !x.disabled && x.offsetParent !== null);
+    if (!f.length) return;
+    if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  });
+  drawerRoot.append(scrim, d);
+  body.scrollTop = drawerScroll;
+  if (!opening) return;
+  if (focusSection === 'prompt') promptSec.querySelector('textarea').focus();
+  else close.focus();
+}
+
+// ---------- the front desk cat ----------
+
+// Pixel art, 36 by 28: an orange tabby at a desk with a computer. Each frame is a
+// grid of color letters; the moods below play them like small looping GIFs.
+const CAT_FRAMES = {"idle": ["....................................", ".....................k.......k......", "....................kok.....kok.....", "....................kpokkkkkopk.....", "....................kopooooopok.....", ".MMMMMMMMMMMMMMM...kooooOoOooook....", ".MsssssssssssssM...koooooOoooook....", ".MsSSSSSSssssssM...koooooooooook....", ".MssssssssrrsrrM...kooheoooheook....", ".MsSSSSSSSrrrrrM...kooeeoooeeook....", ".MsssssssssrrrsM...kopowwnwwopok.k..", ".MsSSSSSssssrssM...koowwkwkwwookkOk.", ".MsssssssssssssM...kkowwwwwwwokkkoOk", ".MsSSSSSSSsssssM..koooooooooooookok.", ".MsssssssssssssM..kOOowwwwwwwoOOkkok", ".MMMMMMMMMMMMMMM..kooowwwwwwwoookkok", ".......MMM........kOOowwwwwwwoOOkkok", ".......MMM........koowwwwwwwwoooook.", ".....MMMMMMM......KKKwwKKKKwwKKokk..", "dddddddddddddddddddddddddddddddddddd", "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD."], "idle-tail": ["....................................", ".....................k.......k......", "....................kok.....kok.....", "....................kpokkkkkopk.....", "....................kopooooopok.....", ".MMMMMMMMMMMMMMM...kooooOoOooook....", ".MsssssssssssssM...koooooOoooook....", ".MsSSSSSSssssssM...koooooooooook....", ".MssssssssrrsrrM...kooheoooheook....", ".MsSSSSSSSrrrrrM...kooeeoooeeook.k..", ".MsssssssssrrrsM...kopowwnwwopokkOk.", ".MsSSSSSssssrssM...koowwkwkwwookOok.", ".MsssssssssssssM...kkowwwwwwwokkkkok", ".MsSSSSSSSsssssM..koooooooooooookkok", ".MsssssssssssssM..kOOowwwwwwwoOOkkok", ".MMMMMMMMMMMMMMM..kooowwwwwwwoookkok", ".......MMM........kOOowwwwwwwoOOkok.", ".......MMM........koowwwwwwwwooook..", ".....MMMMMMM......KKKwwKKKKwwKKok...", "dddddddddddddddddddddddddddddddddddd", "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD."], "idle-swish": ["....................................", ".....................k.......k......", "....................kok.....kok.....", "....................kpokkkkkopk.....", "....................kopooooopok.....", ".MMMMMMMMMMMMMMM...kooooOoOooook....", ".MsssssssssssssM...koooooOoooook....", ".MsSSSSSSssssssM...koooooooooook....", ".MssssssssrrsrrM...kooheoooheook....", ".MsSSSSSSSrrrrrM...kooeeoooeeook....", ".MsssssssssrrrsM...kopowwnwwopok....", ".MsSSSSSssssrssM...koowwkwkwwook....", ".MsssssssssssssM...kkowwwwwwwokk..kk", ".MsSSSSSSSsssssM..koooooooooooookkOO", ".MsssssssssssssM..kOOowwwwwwwoOOk.ko", ".MMMMMMMMMMMMMMM..kooowwwwwwwoook.ko", ".......MMM........kOOowwwwwwwoOOkkko", ".......MMM........koowwwwwwwwooooook", ".....MMMMMMM......KKKwwKKKKwwKKokkk.", "dddddddddddddddddddddddddddddddddddd", "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD."], "blink": ["....................................", ".....................k.......k......", "....................kok.....kok.....", "....................kpokkkkkopk.....", "....................kopooooopok.....", ".MMMMMMMMMMMMMMM...kooooOoOooook....", ".MsssssssssssssM...koooooOoooook....", ".MsSSSSSSssssssM...koooooooooook....", ".MssssssssrrsrrM...koooooooooook....", ".MsSSSSSSSrrrrrM...kooeeoooeeook....", ".MsssssssssrrrsM...kopowwnwwopok.k..", ".MsSSSSSssssrssM...koowwkwkwwookkOk.", ".MsssssssssssssM...kkowwwwwwwokkkoOk", ".MsSSSSSSSsssssM..koooooooooooookok.", ".MsssssssssssssM..kOOowwwwwwwoOOkkok", ".MMMMMMMMMMMMMMM..kooowwwwwwwoookkok", ".......MMM........kOOowwwwwwwoOOkkok", ".......MMM........koowwwwwwwwoooook.", ".....MMMMMMM......KKKwwKKKKwwKKokk..", "dddddddddddddddddddddddddddddddddddd", "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD."], "type-l": ["....................................", ".....................k.......k......", "....................kok.....kok.....", "....................kpokkkkkopk.....", "....................kopooooopok.....", ".MMMMMMMMMMMMMMM...kooooOoOooook....", ".MsssssssssssssM...koooooOoooook....", ".MsSSSSSSSSssssM...koooooooooook....", ".MsssssssssssssM...kooheoooheook....", ".MsSSSSSSSsssssM...kooeeoooeeook....", ".MsssssssssssssM...kopowwnwwopok.k..", ".MsSSSSSSssssssM...koowwkwkwwookkOk.", ".MsssssssssssssM...kkowwwwwwwokkkoOk", ".MsSSSSSSSsssssM..koooooooooooookok.", ".MsssssssssssssM..kOOowwwwwwwoOOkkok", ".MMMMMMMMMMMMMMM..kooowwwwwwwoookkok", ".......MMM........kOOwwwwwwwwoOOkkok", ".......MMM........kookkwwwwwwoooook.", ".....MMMMMMM......KKKKKKKKKwwKKokk..", "dddddddddddddddddddddddddddddddddddd", "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD."], "type-r": ["....................................", ".....................k.......k......", "....................kok.....kok.....", "....................kpokkkkkopk.....", "....................kopooooopok.....", ".MMMMMMMMMMMMMMM...kooooOoOooook....", ".MsssssssssssssM...koooooOoooook....", ".MsSSSSSSSSssssM...koooooooooook....", ".MsssssssssssssM...kooheoooheook....", ".MsSSSSSSSSSsssM...kooeeoooeeook....", ".MsssssssssssssM...kopowwnwwopok.k..", ".MsSSSSSSSSssssM...koowwkwkwwookkOk.", ".MsssssssssssssM...kkowwwwwwwokkkoOk", ".MsSSSSSSSSssssM..koooooooooooookok.", ".MsssssssssssssM..kOOowwwwwwwoOOkkok", ".MMMMMMMMMMMMMMM..kooowwwwwwwoookkok", ".......MMM........kOOowwwwwwwoOOkkok", ".......MMM........koowwwwwwkkoooook.", ".....MMMMMMM......KKKwwKKKKKKKKokk..", "dddddddddddddddddddddddddddddddddddd", "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD."], "type-l2": ["....................................", ".....................k.......k......", "....................kok.....kok.....", "....................kpokkkkkopk.....", "....................kopooooopok.....", ".MMMMMMMMMMMMMMM...kooooOoOooook....", ".MsssssssssssssM...koooooOoooook....", ".MsSSSSSSSSssssM...koooooooooook....", ".MsssssssssssssM...kooheoooheook....", ".MsSSSSSSSSSSssM...kooeeoooeeook.k..", ".MsssssssssssssM...kopowwnwwopokkOk.", ".MsSSSSSSSSSsssM...koowwkwkwwookOok.", ".MsssssssssssssM...kkowwwwwwwokkkkok", ".MsSSSSSSSSSSssM..koooooooooooookkok", ".MsssssssssssssM..kOOowwwwwwwoOOkkok", ".MMMMMMMMMMMMMMM..kooowwwwwwwoookkok", ".......MMM........kOOwwwwwwwwoOOkok.", ".......MMM........kookkwwwwwwooook..", ".....MMMMMMM......KKKKKKKKKwwKKok...", "dddddddddddddddddddddddddddddddddddd", "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD."], "type-r2": ["....................................", ".....................k.......k......", "....................kok.....kok.....", "....................kpokkkkkopk.....", "....................kopooooopok.....", ".MMMMMMMMMMMMMMM...kooooOoOooook....", ".MsssssssssssssM...koooooOoooook....", ".MsSSSSSSSSssssM...koooooooooook....", ".MsssssssssssssM...kooheoooheook....", ".MsSSSSSSSSSSssM...kooeeoooeeook.k..", ".MsssssssssssssM...kopowwnwwopokkOk.", ".MsSSSSSSSSSsssM...koowwkwkwwookOok.", ".MsssssssssssssM...kkowwwwwwwokkkkok", ".MsSSSSSSSSSSssM..koooooooooooookkok", ".MsssssssssssssM..kOOowwwwwwwoOOkkok", ".MMMMMMMMMMMMMMM..kooowwwwwwwoookkok", ".......MMM........kOOowwwwwwwoOOkok.", ".......MMM........koowwwwwwkkooook..", ".....MMMMMMM......KKKwwKKKKKKKKok...", "dddddddddddddddddddddddddddddddddddd", "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD."], "read-1": ["....................................", ".....................k.......k......", "....................kok.....kok.....", "....................kpokkkkkopk.....", "....................kopooooopok.....", ".MMMMMMMMMMMMMMM...kooooOoOooook....", ".MsssssssssssssM...koooooOoooook....", ".MsSSSSSSssssssM...koooooooooook....", ".MssssssssrrsrrM...koooooooooook....", ".MsSSSSSSSrrrrrM...kooeeoooeeook....", ".MsssssssssrrrsM...kopowwnwwopok.k..", ".MsSSSSSssssrssM...koowwkwkwwookkOk.", ".MsssssssssssssM...kkowwwwwwwokkkoOk", ".MsSSSSSSSsssssM..kokkkkkkkkkkkokok.", ".MsssssssssssssM..kOkPPPPPPPPPkOkkok", ".MMMMMMMMMMMMMMM..kwkPLLLLLLPPkwkkok", ".......MMM........kwkPPPPPPPPPkwkkok", ".......MMM........kokPLLLLLPPPkoook.", ".....MMMMMMM......KKKKKKKKKKKKKokk..", "dddddddddddddddddddddddddddddddddddd", "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD."], "read-2": ["....................................", ".....................k.......k......", "....................kok.....kok.....", "....................kpokkkkkopk.....", "....................kopooooopok.....", ".MMMMMMMMMMMMMMM...kooooOoOooook....", ".MsssssssssssssM...koooooOoooook....", ".MsSSSSSSssssssM...koooooooooook....", ".MssssssssrrsrrM...koooooooooook....", ".MsSSSSSSSrrrrrM...kooeeoooeeook.k..", ".MsssssssssrrrsM...kopowwnwwopokkOk.", ".MsSSSSSssssrssM...koowwkwkwwookOok.", ".MsssssssssssssM...kkowwwwwwwokkkkok", ".MsSSSSSSSsssssM..koooooooooooookkok", ".MsssssssssssssM..kOkkkkkkkkkkkOkkok", ".MMMMMMMMMMMMMMM..kokPPPPPPPPPkokkok", ".......MMM........kwkPLLLLLLPPkwkok.", ".......MMM........kwkPPPPPPPPPkwok..", ".....MMMMMMM......KKKKKKKKKKKKKok...", "dddddddddddddddddddddddddddddddddddd", "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD."], "read-blink": ["....................................", ".....................k.......k......", "....................kok.....kok.....", "....................kpokkkkkopk.....", "....................kopooooopok.....", ".MMMMMMMMMMMMMMM...kooooOoOooook....", ".MsssssssssssssM...koooooOoooook....", ".MsSSSSSSssssssM...koooooooooook....", ".MssssssssrrsrrM...koooooooooook....", ".MsSSSSSSSrrrrrM...kooeeoooeeook....", ".MsssssssssrrrsM...kopowwnwwopok.k..", ".MsSSSSSssssrssM...koowwkwkwwookkOk.", ".MsssssssssssssM...kkowwwwwwwokkkoOk", ".MsSSSSSSSsssssM..kokkkkkkkkkkkokok.", ".MsssssssssssssM..kOkPPPPPPPPPkOkkok", ".MMMMMMMMMMMMMMM..kwkPLLLLLLPPkwkkok", ".......MMM........kwkPPPPPPPPPkwkkok", ".......MMM........kokPLLLLLPPPkoook.", ".....MMMMMMM......KKKKKKKKKKKKKokk..", "dddddddddddddddddddddddddddddddddddd", "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD."], "thumbs-1": ["....................................", ".....................k.......k......", "....................kok.....kok....y", "....................kpokkkkkopk...yy", "....................kopooooopok....y", ".MMMMMMMMMMMMMMM...kooooOoOooookk...", ".MsssssssssssssM...koooooOoooookwk..", ".MsSSSSSSssssssM...koooooooooookwkk.", ".MssssssssrrsrrM...kooeoooooeookwwwk", ".MsSSSSSSSrrrrrM...koeoeoooeoeokwwwk", ".MsssssssssrrrsM...kppowwnwwoppkwwwk", ".MsSSSSSssssrssM...koowwkwkwwookokk.", ".MsssssssssssssM...kkowwwkwwwokkok..", ".MsSSSSSSSsssssM..kooooooooooooook..", ".MsssssssssssssM..kOOowwwwwwwoOOk...", ".MMMMMMMMMMMMMMM..kooowwwwwwwoook...", ".......MMM........kOOowwwwwwwoOOkkk.", ".......MMM........kooowwwwwwwoooooOk", ".....MMMMMMM......KKKwwKKKKwwKKokkk.", "dddddddddddddddddddddddddddddddddddd", "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD."], "thumbs-2": ["....................................", ".....................k.......k......", "....................kok.....kok.....", "..................y.kpokkkkkopk.....", ".................yyykopooooopok.....", ".MMMMMMMMMMMMMMM..ykooooOoOooookk...", ".MsssssssssssssM...koooooOoooookwk..", ".MsSSSSSSssssssM...koooooooooookwkk.", ".MssssssssrrsrrM...kooeoooooeookwwwk", ".MsSSSSSSSrrrrrM...koeoeoooeoeokwwwk", ".MsssssssssrrrsM...kppowwnwwoppkwwwk", ".MsSSSSSssssrssM...koowwkwkwwookokk.", ".MsssssssssssssM...kkowwwkwwwokkok..", ".MsSSSSSSSsssssM..kooooooooooooook..", ".MsssssssssssssM..kOOowwwwwwwoOOk...", ".MMMMMMMMMMMMMMM..kooowwwwwwwoook...", ".......MMM........kOOowwwwwwwoOOkkk.", ".......MMM........kooowwwwwwwoooooOk", ".....MMMMMMM......KKKwwKKKKwwKKokkk.", "dddddddddddddddddddddddddddddddddddd", "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD.", ".DD..............................DD."]};
+const CAT_COLORS = { k: '#2b2730', o: '#f2a65a', O: '#d9822b', w: '#fff3e2', p: '#f6a5b5', n: '#e8708a', e: '#2b2730', h: '#ffffff', M: '#3b4252', s: '#9fe3d6', S: '#57b8a7', r: '#f08aa5', d: '#b07a4f', D: '#84573a', K: '#cfd5dd', P: '#fbfaf4', L: '#b9c0ca', y: '#ffd75e' };
+const CAT_MOODS = {
+  idle: [['idle', 900], ['idle-tail', 700], ['idle', 900], ['blink', 140], ['idle', 700], ['idle-swish', 600], ['idle-tail', 600]],
+  working: [['type-l', 210], ['type-r', 210], ['type-l', 210], ['type-r', 210], ['type-l2', 210], ['type-r2', 210], ['type-l2', 210], ['type-r2', 210]],
+  reading: [['read-1', 700], ['read-2', 700], ['read-1', 500], ['read-blink', 140], ['read-2', 700]],
+  thumbs: [['thumbs-1', 350], ['thumbs-2', 350]],
+};
+const CAT_SAYS = {
+  idle: 'Waiting for your next prompt.',
+  working: 'Working on it.',
+  reading: 'Reading your prompt\u2026',
+  thumbs: 'Got it!',
+};
+const catMarkup = {};
+for (const [name, rows] of Object.entries(CAT_FRAMES)) {
+  let out = '';
+  rows.forEach((row, y) => {
+    let x = 0;
+    while (x < row.length) {
+      const ch = row[x];
+      let w = 1;
+      while (x + w < row.length && row[x + w] === ch) w++;
+      if (ch !== '.') out += `<rect x="${x}" y="${y}" width="${w}" height="1" fill="${CAT_COLORS[ch]}"/>`;
+      x += w;
+    }
+  });
+  catMarkup[name] = out;
+}
+
+// One player drives every cat on the page, so a re-render never restarts it.
+const catPlayer = { mood: null, step: 0, timer: null, svgs: new Set() };
+let catMoment = null;   // { mood, until }: a short reaction, like reading your prompt
+const stillCat = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// What the front desk is doing: reacting to you, working (checked in within ten
+// minutes), or idle.
+function catMood() {
+  if (catMoment && Date.now() < catMoment.until) return catMoment.mood;
+  const t = S && S.frontDesk.lastCheckIn ? Date.parse(S.frontDesk.lastCheckIn) : 0;
+  return t && Date.now() - t < 10 * 60 * 1000 ? 'working' : 'idle';
+}
+
+function drawCat() {
+  for (const svg of [...catPlayer.svgs]) if (!svg.isConnected) catPlayer.svgs.delete(svg);
+  const frame = CAT_MOODS[catPlayer.mood][catPlayer.step][0];
+  catPlayer.svgs.forEach(svg => { svg.innerHTML = catMarkup[frame]; });
+  document.querySelectorAll('.cat-says').forEach(n => { n.textContent = CAT_SAYS[catPlayer.mood]; });
+}
+
+function tickCat() {
+  clearTimeout(catPlayer.timer);
+  const mood = catMood();
+  if (mood !== catPlayer.mood) { catPlayer.mood = mood; catPlayer.step = 0; }
+  else catPlayer.step = (catPlayer.step + 1) % CAT_MOODS[mood].length;
+  drawCat();
+  if (!catPlayer.svgs.size) return;
+  const ms = stillCat ? 1000 : CAT_MOODS[mood][catPlayer.step][1];
+  if (stillCat) catPlayer.step = -1;   // stay on the first frame of each mood
+  catPlayer.timer = setTimeout(tickCat, ms);
+}
+
+function catSvg() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 36 28');
+  svg.setAttribute('shape-rendering', 'crispEdges');
+  svg.setAttribute('aria-hidden', 'true');
+  catPlayer.svgs.add(svg);
+  if (!catPlayer.mood) catPlayer.mood = catMood();
+  const step = Math.max(0, catPlayer.step) % CAT_MOODS[catPlayer.mood].length;
+  svg.innerHTML = catMarkup[CAT_MOODS[catPlayer.mood][step][0]];
+  if (!catPlayer.timer || catPlayer.svgs.size === 1) setTimeout(tickCat, 0);
+  return svg;
+}
+
+// After you prompt the front desk: it reads, then gives a thumbs up.
+function catAcknowledge() {
+  catMoment = { mood: 'reading', until: Date.now() + 3200 };
+  tickCat();
+  setTimeout(() => { catMoment = { mood: 'thumbs', until: Date.now() + 2600 }; tickCat(); }, 3200);
+  setTimeout(() => { catMoment = null; tickCat(); }, 5900);
+}
+
+function showCat() { return localGet('cat-hidden') !== '1'; }
+// Which tools have a saved API key ("claude", "codex", "gemini").
+function keyedTools() { return ((S.apiKeys && S.apiKeys.providers) || []).filter(p => p.set).map(p => p.tool); }
+function toolOfModel(name) { const m = S.modelDetails.find(x => x.name === name); return m ? m.tool : ''; }
+
+// Subscription or API key, for one agent. Only shown once a key for its tool is saved
+// (or the agent is already set to API key).
+function billingSelect(key, model, billing, onDone) {
+  const tool = toolOfModel(model);
+  if (!keyedTools().includes(tool) && billing !== 'api') return null;
+  const sel = el('select');
+  sel.setAttribute('aria-label', 'Pays with');
+  [['subscription', 'Subscription'], ['api', 'API key (billed per use)']].forEach(([v, t]) => { const o = el('option', null, t); o.value = v; sel.appendChild(o); });
+  sel.value = billing === 'api' ? 'api' : 'subscription';
+  sel.title = 'Subscription uses your plan. API key bills each use to the key you saved in Settings.';
+  trackFocus(sel);
+  sel.addEventListener('change', () => act(() => api('POST', agentApi(key) + '/settings', { billing: sel.value }),
+    sel.value === 'api' ? 'This agent now uses your API key, billed per use. Its next chat or message uses it.' : 'This agent uses your subscription again.'));
+  return sel;
+}
+
+function billingRow(key, model, billing, onDone) {
+  const sel = billingSelect(key, model, billing, onDone);
+  if (!sel) return null;
+  const row = el('div', 'row');
+  row.style.marginTop = '8px';
+  row.append(el('span', 'msg', 'Pays with'), sel);
+  if (billing === 'api' && toolOfModel(model) === 'claude') row.appendChild(el('span', 'msg', 'In a window, Claude Code asks once to approve the key.'));
+  return row;
+}
+
+function showAllModels() { return localGet('models-show-all') === '1'; }
+function showBubble() { return localGet('cat-bubble-hidden') !== '1'; }
+
+// Before the front desk's first prompt the cat introduces itself; after that it
+// shows what the front desk is doing.
+function catCard() {
+  const first = !RO() && !S.frontDesk.lastPrompted;
+  const bare = !showBubble();
+  const card = el('div', 'cat-card' + (bare ? ' bare' : first ? '' : ' compact'));
+  const art = el('div', 'cat-art');
+  art.appendChild(catSvg());
+  if (!RO()) { art.title = 'Prompt the front desk'; art.addEventListener('click', () => openDrawer('__desk', 'prompt')); }
+  if (bare) {
+    card.appendChild(art);
+    if (!RO()) {
+      const show = button('\u2026', 'bubble-back', () => { localSet('cat-bubble-hidden', '0'); render(); });
+      show.title = 'Show the speech bubble'; show.setAttribute('aria-label', 'Show the speech bubble');
+      card.appendChild(show);
+    }
+    return card;
+  }
+  const bubble = el('div', 'bubble');
+  if (first) {
+    bubble.append(
+      el('p', 'hello', 'Hello! Please prompt me to start working.'),
+      el('p', null, 'I\'m your front desk. Tell me what you want done, and I\'ll pass it to the right project and keep you posted.'));
+    const r = el('div', 'row');
+    r.append(button('Prompt me', 'small primary', () => openDrawer('__desk', 'prompt')),
+      button('Hide this bubble', 'small', () => { localSet('cat-bubble-hidden', '1'); render(); say('The bubble is hidden. Press \u2026 beside the cat to bring it back.'); }));
+    bubble.appendChild(r);
+  } else {
+    bubble.appendChild(el('p', 'cat-says', CAT_SAYS[catPlayer.mood || catMood()]));
+    if (!RO()) {
+      const links = el('div', 'cat-links');
+      links.append(button('Prompt', null, () => openDrawer('__desk', 'prompt')),
+        button('Hide bubble', null, () => { localSet('cat-bubble-hidden', '1'); render(); say('The bubble is hidden. Press \u2026 beside the cat to bring it back.'); }),
+        button('Hide the cat', null, () => { localSet('cat-hidden', '1'); render(); say('The cat is hidden. You can bring it back in Settings.'); }));
+      bubble.appendChild(links);
+    }
+  }
+  card.append(art, bubble);
+  return card;
+}
+
+// ---------- which models your plans include ----------
+
+function modelCheckBox(compact) {
+  const box = el('div');
+  const mc = S.modelCheck || {};
+  if (mc.running) {
+    box.appendChild(el('p', 'msg', `Checking ${mc.current || 'models'}… (${mc.done} of ${mc.total} done). Each check sends one tiny message, so it takes a minute or two.`));
+    return box;
+  }
+  const checked = S.modelDetails.filter(m => m.access);
+  const no = checked.filter(m => m.access === 'unavailable');
+  if (mc.checkedAt) {
+    box.appendChild(el('p', 'msg', `Last checked ${ago(mc.checkedAt)}: ${checked.length - no.length} of ${checked.length} work` +
+      (no.length ? `, and ${no.length} ${no.length === 1 ? 'isn\'t' : 'aren\'t'} on your plan, so ${no.length === 1 ? 'it\'s' : 'they\'re'} hidden from the model lists.` : '.')));
+  } else {
+    box.appendChild(el('p', 'msg', 'Asks each model your tools offer to reply "OK", then hides the ones your plans don\'t include. Each check is one tiny message counted against your plan.'));
+  }
+  const r = el('div', 'row'); r.style.marginTop = '6px';
+  r.appendChild(button(mc.checkedAt ? 'Check again' : 'Check which models I can use', 'small' + (mc.checkedAt ? '' : ' primary'),
+    () => act(() => api('POST', '/api/models/check'), 'Checking your models. This takes a minute or two.')));
+  if (!compact && checked.length) {
+    r.appendChild(showAllModels()
+      ? button('Hide models I can\'t use', 'small', () => { localSet('models-show-all', '0'); render(); })
+      : button('Show them anyway', 'small', () => { localSet('models-show-all', '1'); render(); }));
+  }
+  box.appendChild(r);
+  if (!compact && checked.length) {
+    const d = el('details'); d.style.marginTop = '6px';
+    d.appendChild(el('summary', null, 'Results'));
+    const ul = el('ul', 'model-list');
+    checked.forEach(m => {
+      const li = el('li');
+      const words = { ok: 'works', unavailable: 'not on your plan', unknown: 'couldn\'t tell' }[m.access];
+      const st = el('span', 'st ' + m.access, words);
+      if (m.accessNote) st.title = m.accessNote;
+      li.append(el('span', null, m.name), st);
+      ul.appendChild(li);
+    });
+    d.appendChild(ul);
+    box.appendChild(d);
+  }
+  return box;
+}
+
+// ---------- what needs you ----------
+
+function renderNeeds() {
+  const box = document.getElementById('needs');
+  box.innerHTML = '';
+  if (RO()) { box.hidden = true; return; }
+  const items = [];
+  const openReq = () => { requestsOpen = true; sessionSet('requests-open', '1'); render(); document.getElementById('board-scroll').scrollIntoView({ behavior: 'smooth' }); };
+  S.requests.filter(r => r.decision === 'pending')
+    .sort((a, b) => (b.urgent === 'yes') - (a.urgent === 'yes'))
+    .forEach(r => items.push({ kind: r.urgent === 'yes' ? 'urgent' : 'request', label: r.urgent === 'yes' ? 'Urgent' : 'Request',
+      text: `${r.project_name} wants ${r.wants}`, act: ['Review', openReq] }));
+  const agents = [...S.projects.map(p => ({ key: p.id, name: p.name, chat: p.chat, p })), { key: '__desk', name: 'The front desk', chat: S.frontDesk.chat }];
+  S.projects.filter(p => p.status === 'blocked').forEach(p => items.push({ kind: 'blocked', label: 'Blocked',
+    text: `${p.name}${p.workingOn ? ': ' + p.workingOn : ''}`, act: ['Open', () => openDrawer(p.id)] }));
+  agents.forEach(a => {
+    const c = a.chat || {};
+    if (c.error) items.push({ kind: 'error', label: 'Handoff failed', text: `${a.name}: ${c.error}`, act: ['Open', () => openDrawer(a.key)] });
+    if (c.running && !c.busy && c.context && c.context.pct >= 85) {
+      items.push({ kind: 'full', label: `${c.context.pct}% full`, text: `${a.name}'s chat is nearly out of room`,
+        node: c.canHandoff ? sureButton('Reset + handoff', 'Close it?', () => resetChat(a.key, a.name, true)) : button('Open', null, () => openDrawer(a.key)) });
+    }
+  });
+  const fdk = S.frontDesk;
+  if (fdk.agent === 'dot') {
+    const late = !fdk.lastCheckIn || Date.now() - new Date(fdk.lastCheckIn).getTime() > fdk.checkEvery * 3 * 60000;
+    if (late) items.push({ kind: 'quiet', label: 'Dot', text: fdk.lastCheckIn ? `Dot hasn't checked the hub since ${ago(fdk.lastCheckIn)}` : 'Dot hasn\'t checked the hub yet. Paste the rules into Dot.',
+      act: ['Open', () => openDrawer('__desk')] });
+  }
+  S.projects.filter(p => statusOf(p) === STATUS.quiet).forEach(p => items.push({ kind: 'quiet', label: 'Quiet',
+    text: `${p.name} is marked working but hasn't checked in since ${ago(p.lastCheckIn)}`, act: ['Open', () => openDrawer(p.id)] }));
+  box.hidden = !items.length;
+  if (!items.length) return;
+  box.appendChild(el('h2', null, items.length === 1 ? '1 thing needs you' : `${items.length} things need you`));
+  items.forEach(it => {
+    const row = el('div', 'need');
+    row.append(el('span', 'kind ' + it.kind, it.label), el('span', 'what', it.text));
+    row.appendChild(it.node || button(it.act[0], null, it.act[1]));
+    box.appendChild(row);
+  });
+}
+
+function recentList(p) {
+  const r = p.git && p.git.recent;
+  if (!r || !r.length) return null;
+  const ul = el('ul', 'recent');
+  ul.setAttribute('aria-label', 'Recently changed files');
+  r.slice(0, 3).forEach(f => {
+    const li = el('li');
+    const name = el('span', 'fname', f.path.split(/[\\/]/).pop());
+    name.title = f.path + (f.uncommitted ? ' (not committed yet)' : '');
+    li.append(name, el('span', 'when', `${f.uncommitted ? 'edited' : 'committed'} ${ago(new Date(f.t).toISOString())}`));
+    ul.appendChild(li);
+  });
+  return ul;
+}
+
+// ---------- the chat behind each agent ----------
+
+function chatBase(key) {
+  if (key === '__desk') return '/api/front-desk';
+  if (String(key).includes('~')) return `/api/agents/${encodeURIComponent(key)}`;
+  return `/api/projects/${encodeURIComponent(key)}`;
+}
+function agentApi(key) { return `/api/agents/${encodeURIComponent(key === '__desk' ? 'front-desk' : key)}`; }
+function findWorker(key) { for (const p of S.projects) { const w = (p.workers || []).find(x => x.key === key); if (w) return { p, w }; } return null; }
+
+function kTokens(n) { return n >= 1e6 ? (n / 1e6).toFixed(n % 1e6 ? 1 : 0) + 'M' : Math.round(n / 1000) + 'k'; }
+
+// A button that asks once more before doing something you can't undo.
+function sureButton(text, sureText, onSure) {
+  let armed = null;
+  const b = button(text, null, async () => {
+    if (!armed) {
+      b.textContent = sureText; b.classList.add('sure');
+      armed = setTimeout(() => { armed = null; b.textContent = text; b.classList.remove('sure'); editing = Math.max(0, editing - 1); }, 4000);
+      editing++;
+      return;
+    }
+    clearTimeout(armed); armed = null; editing = Math.max(0, editing - 1);
+    b.disabled = true;
+    await onSure();
+  });
+  return b;
+}
+
+function chatLine(c) {
+  const line = el('div', 'chat-line');
+  const dot = el('span', 'running-dot' + (c.running || c.answering ? '' : ' off'));
+  line.appendChild(dot);
+  const what = el('span');
+  if (c.busy) what.appendChild(el('b', null, c.busy + '…'));
+  else if (c.answering) what.appendChild(el('b', null, 'Answering in the chat box…'));
+  else if (c.running) what.append(el('b', null, 'Chat open'), document.createTextNode(c.started ? `, started ${ago(c.started)}` : ''));
+  else what.append(el('b', null, 'Chat closed'), document.createTextNode(c.started ? `, last opened ${ago(c.started)}` : ''));
+  line.appendChild(what);
+  if (c.context) line.appendChild(el('span', 'pct', `${c.context.pct}%`));
+  if (c.pausedAt && !c.busy) { const w = el('span'); w.textContent = ', asked to pause'; what.appendChild(w); }
+  return line;
+}
+
+function chatMeter(c) {
+  const ctx = c.context;
+  const m = el('div', 'meter' + (ctx.pct >= 85 ? ' full' : ctx.pct >= 60 ? ' warm' : ''));
+  m.setAttribute('role', 'meter');
+  m.setAttribute('aria-label', 'Context window used');
+  m.setAttribute('aria-valuemin', '0'); m.setAttribute('aria-valuemax', '100'); m.setAttribute('aria-valuenow', String(ctx.pct));
+  m.title = `${kTokens(ctx.used)} of ${kTokens(ctx.limit)} tokens in its context window`;
+  const fill = el('i'); fill.style.width = Math.max(2, ctx.pct) + '%';
+  m.appendChild(fill);
+  return m;
+}
+
+function contextWords(c) {
+  if (c.context) return `${kTokens(c.context.used)} of its ${kTokens(c.context.limit)} context window used.` +
+    (c.context.pct >= 85 ? ' It will soon squeeze older messages to make room, so this is a good time for Reset + handoff.' : '') +
+    (c.nudgedAt ? ` The hub asked it to update its handoff ${ago(c.nudgedAt)}.` : '');
+  if (c.tool === 'gemini') return 'Gemini CLI doesn\'t share how full its context is.';
+  return c.running ? 'The context meter appears after its first reply.' : '';
+}
+
+async function resetChat(key, name, handoff, prompt) {
+  try {
+    const r = await api('POST', chatBase(key) + '/reset', { handoff, prompt: prompt || '' });
+    say(r.busy ? `${name}'s chat is writing its handoff. A fresh chat opens when it's done.` : `${name} has a fresh chat in a new window.`);
+    if (key === '__desk') catAcknowledge();
+  } catch (e) { say(e.message, true); }
+  await load(true);
+}
+
+function chatButtons(key, name, c) {
+  const row = el('div', 'chat-buttons');
+  if (c.busy) {
+    const stop = sureButton('Stop waiting', 'Stop it?', async () => {
+      try { await api('POST', agentApi(key) + '/unbusy', {}); say(`${name} isn't waiting any more. Use Start, Continue or Reset.`); } catch (e) { say(e.message, true); }
+      await load(true);
+    });
+    stop.title = 'If the handoff is stuck, stop waiting for it. The old chat is kept, so Continue still works.';
+    row.appendChild(stop);
+    return row;
+  }
+  if (!c.running && c.canContinue) {
+    const cont = button('Continue', null, () => act(() => api('POST', chatBase(key) + '/continue'), `Reopened ${name}'s last chat.`));
+    cont.title = 'Reopen the last chat in a new window, right where it stopped';
+    row.appendChild(cont);
+  }
+  if (c.running && !c.pausedAt) {
+    const pause = button('Pause', null, () => act(() => api('POST', chatBase(key) + '/pause'), `Asked ${name} to finish its step, update its handoff and stop.`));
+    pause.title = 'Asks the chat to finish the step it\'s on, update its handoff and wait. Gentler than Reset.';
+    row.appendChild(pause);
+  }
+  if (c.running) {
+    const reset = sureButton('Reset', 'Close it?', () => resetChat(key, name, false));
+    reset.title = 'Close this chat\'s window and start a fresh chat';
+    row.appendChild(reset);
+  }
+  const ho = sureButton('Reset + handoff', c.running ? 'Close it?' : 'Sure?', () => resetChat(key, name, true));
+  ho.title = c.canHandoff ? 'The chat writes a handoff, closes, and a fresh chat starts from that handoff'
+    : 'Only Claude Code and Codex chats can write their own handoff';
+  ho.disabled = !c.canHandoff;
+  row.appendChild(ho);
+  return row;
+}
+
+// The strip on a tile, or under the front desk.
+function chatStrip(key, name, c) {
+  const box = el('div', 'chat');
+  if (!c || !c.exists) return null;
+  box.appendChild(chatLine(c));
+  if (c.context) box.appendChild(chatMeter(c));
+  if (c.error) box.appendChild(el('div', 'chat-err', c.error));
+  if (!RO()) { const b = chatButtons(key, name, c); if (b.children.length) box.appendChild(b); }
+  return box;
+}
+
+// The "Chat" section in an options panel.
+function chatSection(key, name, c, openHandoff) {
+  const s = section('Chat');
+  if (!RO()) {
+    const r = el('div', 'row');
+    r.style.margin = '2px 0 10px';
+    r.appendChild(button('Open the chat box', 'small primary', () => openChatBox(key, name)));
+    s.appendChild(r);
+  }
+  if (!c.exists) {
+    s.appendChild(el('p', 'msg', `No chat yet. Start opens one, and it stays the same chat until you press Reset. Messages you send to the inbox go to that chat.`));
+  } else {
+    s.appendChild(chatLine(c));
+    if (c.context) { const m = chatMeter(c); m.style.margin = '8px 0 4px'; s.appendChild(m); }
+    const words = contextWords(c);
+    if (words) s.appendChild(el('p', 'msg', words));
+    if (c.error) s.appendChild(el('p', 'chat-err', c.error));
+    const b = chatButtons(key, name, c); b.style.marginTop = '8px';
+    s.appendChild(b);
+    s.appendChild(el('p', 'msg', 'Pause asks the chat to finish its step, update its handoff and wait. Reset closes the window and opens a fresh chat. Reset + handoff first has the chat write down where it got to, so the fresh one carries on from there.')).style.marginTop = '8px';
+  }
+  const h = el('details');
+  h.style.marginTop = '10px';
+  h.appendChild(el('summary', null, c.handoff ? `Handoff, updated ${ago(c.handoffAt)}` : 'Handoff'));
+  if (c.handoff) {
+    const text = c.handoff.replace(/^# Handoff\n+/, '');
+    const by = text.match(/^_(.+)_\n+/);
+    if (by) h.appendChild(el('p', 'msg', by[1]));
+    h.appendChild(el('div', 'handoff-doc', by ? text.slice(by[0].length) : text));
+    if (openHandoff) { const r = el('div', 'row'); r.style.marginTop = '8px'; r.appendChild(button('Open in documents', 'small', openHandoff)); h.appendChild(r); }
+  } else {
+    h.appendChild(el('p', 'msg', 'No handoff yet. Reset + handoff writes one, and the agent keeps it current with its write_handoff tool. Each new chat reads it first.'));
+  }
+  if (c.history && c.history.length) {
+    const hist = el('details', 'history');
+    hist.appendChild(el('summary', null, `Earlier handoffs (${c.history.length})`));
+    const view = el('div');
+    c.history.forEach(o => {
+      const r = el('div', 'row');
+      r.appendChild(button(new Date(o.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }), 'quiet', async () => {
+        try {
+          const keyPart = key === '__desk' ? 'front-desk' : key;
+          const { text } = await api('GET', `/api/handoff-history/${encodeURIComponent(keyPart)}/${encodeURIComponent(o.name)}`);
+          view.innerHTML = '';
+          const t2 = text.replace(/^# Handoff\n+/, '');
+          const by2 = t2.match(/^_(.+)_\n+/);
+          if (by2) view.appendChild(el('p', 'msg', by2[1]));
+          view.appendChild(el('div', 'handoff-doc', by2 ? t2.slice(by2[0].length) : t2));
+        } catch (e) { say(e.message, true); }
+      }));
+      hist.appendChild(r);
+    });
+    hist.appendChild(view);
+    s.appendChild(hist);
+  }
+  s.appendChild(h);
+  return s;
+}
+
+// ---------- chat box ----------
+// Talk to a project's chat, or the front desk's, right here instead of in its
+// PowerShell window. History comes from the chat's own saved transcript; replies
+// to the message in progress stream in live.
+
+let cb = null;
+
+function chatBoxUrl(key) { return chatBase(key) + '/chat'; }
+
+function appendLines(node, s) {
+  String(s).split('\n').forEach((line, i) => { if (i) node.appendChild(el('br')); if (line) node.appendChild(document.createTextNode(line)); });
+}
+
+// **bold**, `code` and [text](link). Links to local files show their text, with the path on hover.
+function inlineMd(node, s) {
+  const re = /(\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]\n]+\]\([^)\n]+\))/g;
+  let last = 0, m;
+  while ((m = re.exec(s))) {
+    if (m.index > last) appendLines(node, s.slice(last, m.index));
+    const t = m[0];
+    if (t.startsWith('**')) node.appendChild(el('b', null, t.slice(2, -2)));
+    else if (t.startsWith('`')) node.appendChild(el('code', null, t.slice(1, -1)));
+    else {
+      const mm = t.match(/^\[([^\]]+)\]\((.+)\)$/);
+      const link = el('span', null, mm[1].replace(/\*\*/g, ''));
+      link.title = mm[2].replace(/^<|>$/g, '');
+      link.style.textDecoration = 'underline dotted';
+      node.appendChild(link);
+    }
+    last = re.lastIndex;
+  }
+  if (last < s.length) appendLines(node, s.slice(last));
+}
+
+function mdLite(text) {
+  const frag = document.createDocumentFragment();
+  String(text).split(/```[^\n]*\n?/).forEach((part, i) => {
+    if (i % 2 === 1) { const pre = el('pre'); pre.textContent = part.replace(/\n$/, ''); frag.appendChild(pre); return; }
+    part.split(/\n{2,}/).forEach(block => {
+      if (!block.trim()) return;
+      const lines = block.split('\n').filter(l => l.trim());
+      const isList = lines.every(l => /^\s*([-*•]|\d+[.)])\s+/.test(l));
+      if (isList) {
+        const ul = el('ul');
+        lines.forEach(l => { const li = el('li'); inlineMd(li, l.replace(/^\s*([-*•]|\d+[.)])\s+/, '')); ul.appendChild(li); });
+        frag.appendChild(ul);
+      } else if (/^#{1,6}\s/.test(block)) {
+        const p = el('p'); const b = el('b'); inlineMd(b, block.replace(/^#{1,6}\s+/, '')); p.appendChild(b); frag.appendChild(p);
+      } else { const p = el('p'); inlineMd(p, block); frag.appendChild(p); }
+    });
+  });
+  return frag;
+}
+
+function shortTime(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return '';
+  const today = new Date().toDateString() === d.toDateString();
+  return today ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    : d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
+function growChatInput() {
+  if (!cb) return;
+  cb.input.style.height = 'auto';
+  cb.input.style.height = Math.min(cb.input.scrollHeight + 2, 220) + 'px';
+}
+
+async function openChatBox(key, name) {
+  if (drawerId) closeDrawer();
+  if (cb) closeChatBox();
+  cb = { key, name, data: null, live: [], lastSeq: 0, running: false, startedAt: '', es: null, returnTo: document.activeElement };
+  const root = el('div', 'chatbox');
+  root.setAttribute('role', 'dialog');
+  root.setAttribute('aria-label', `Chat with ${name}`);
+  const head = el('div', 'chatbox-head');
+  const titles = el('div');
+  cb.sub = el('div', 'sub');
+  titles.append(el('h3', null, name), cb.sub);
+  cb.stopBtn = button('Stop', 'small', async () => {
+    try { await api('POST', chatBoxUrl(key) + '/stop'); } catch (e) { say(e.message, true); }
+  });
+  cb.stopBtn.title = 'Stop the reply in progress';
+  cb.stopBtn.hidden = true;
+  const close = button('Close', 'small', closeChatBox);
+  close.title = 'Close the chat box. The conversation is kept.';
+  head.append(titles, el('div', 'spacer'), cb.stopBtn, close);
+  cb.tools = el('div', 'chat-tools');
+  cb.toolsSig = '';
+  cb.banner = el('div');
+  cb.log = el('div', 'chat-log');
+  cb.log.setAttribute('aria-live', 'polite');
+  cb.log.appendChild(el('div', 'chat-empty', 'Loading…'));
+  const comp = el('div', 'composer');
+  cb.input = el('textarea');
+  cb.input.rows = 1;
+  cb.input.placeholder = `Message ${name}…`;
+  cb.input.setAttribute('aria-label', 'Your message');
+  cb.input.addEventListener('input', growChatInput);
+  cb.input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendChat(); }
+  });
+  cb.sendBtn = button('Send', 'primary', sendChat);
+  comp.append(cb.input, cb.sendBtn);
+  cb.hint = el('div', 'composer-hint', 'Enter to send · Shift + Enter for a new line');
+  root.append(head, cb.tools, cb.banner, cb.log, comp, cb.hint);
+  root.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); closeChatBox(); } });
+  document.body.appendChild(root);
+  cb.root = root;
+  cb.input.focus();
+  await refreshChatBox(true);
+  connectChatStream();
+}
+
+function closeChatBox() {
+  if (!cb) return;
+  if (cb.es) cb.es.close();
+  cb.root.remove();
+  const back = cb.returnTo;
+  cb = null;
+  if (back && back.isConnected) back.focus();
+}
+
+async function refreshChatBox(toBottom) {
+  if (!cb) return;
+  const key = cb.key;
+  try {
+    const d = await api('GET', chatBoxUrl(key));
+    if (!cb || cb.key !== key) return;
+    cb.data = d;
+    cb.running = !!d.live.running;
+    cb.live = d.live.running ? d.live.events : [];
+    cb.startedAt = d.live.running ? d.live.startedAt : '';
+    cb.lastSeq = d.live.seq;
+    renderChatBox(toBottom);
+  } catch (e) { say(e.message, true); }
+}
+
+function connectChatStream() {
+  if (!cb) return;
+  const key = cb.key;
+  const es = new EventSource(chatBoxUrl(key) + '/stream');
+  cb.es = es;
+  let opened = false;
+  es.onopen = () => { if (opened) refreshChatBox(); opened = true; };   // after a reconnect, catch up
+  es.onmessage = m => {
+    if (!cb || cb.key !== key) return;
+    let ev; try { ev = JSON.parse(m.data); } catch (e) { return; }
+    // Something changed outside the chat box: its window, or a message to or from it.
+    if (ev.type === 'refresh') { if (!cb.running) refreshChatBox(); return; }
+    if (ev.seq <= cb.lastSeq) return;
+    cb.lastSeq = ev.seq;
+    if (ev.type === 'idle') {
+      cb.running = false;
+      renderChatBox();
+      setTimeout(() => { refreshChatBox(); load(true); }, 600);
+      return;
+    }
+    if (ev.type === 'user') { cb.live = []; cb.startedAt = ev.at; }
+    cb.running = true;
+    cb.live.push(ev);
+    renderChatBox();
+  };
+}
+
+async function sendChat() {
+  if (!cb || !cb.data) return;
+  const text = cb.input.value.trim();
+  if (!text || cb.running) return;
+  const key = cb.key;
+  cb.sendBtn.disabled = true;
+  try {
+    const r = await api('POST', chatBoxUrl(key), { message: text });
+    if (cb && cb.key === key) { cb.input.value = ''; growChatInput(); }
+    if (r && r.queued) {
+      say(r.to === 'Dot' ? 'Sent to Dot\'s inbox. Dot reads it on its next check.' : `Sent to ${cb ? cb.name : 'its'} inbox. Its open window reads it after the step it's on.`);
+      if (cb && cb.key === key) await refreshChatBox(true);
+      return;
+    }
+    // If the live stream missed the start, catch up.
+    setTimeout(() => { if (cb && cb.key === key && !cb.running) refreshChatBox(); }, 2500);
+  } catch (e) {
+    say(e.message, true);
+  } finally {
+    if (cb && cb.key === key) renderChatBox();
+  }
+}
+
+// The model and reasoning for this agent, right in the chat box. They're saved on
+// the agent, so the next message here (and its next window) uses them.
+ function renderChatTools(d) {
+  if (d.dot) { cb.tools.hidden = true; return; }
+  cb.tools.hidden = false;
+  const sig = [d.model, d.reasoning, d.window, d.supported, S.modelDetails.length, showAllModels(), d.billing, d.keyForTool].join('|');
+  if (sig === cb.toolsSig || cb.tools.contains(document.activeElement)) return;
+  cb.toolsSig = sig;
+  cb.tools.innerHTML = '';
+  const key = cb.key, name = cb.name;
+  const save = async (fields, text) => {
+    try {
+      await api('POST', agentApi(key) + '/settings', fields);
+      say(text);
+      cb.toolsSig = '';
+      await refreshChatBox(); load(true);
+    } catch (e) { say(e.message, true); cb.toolsSig = ''; renderChatTools(cb.data); }
+  };
+  const ml = el('label'); ml.appendChild(document.createTextNode('Model'));
+  ml.appendChild(modelSelect(d.model, m => save({ model: m }, `${name} now uses ${m}.`), { apiTools: d.billing === 'api' ? keyedTools() : [] }));
+  cb.tools.appendChild(ml);
+  if (d.keyForTool || d.billing === 'api') {
+    const bl = el('label'); bl.appendChild(document.createTextNode('Pays with'));
+    const bs = el('select'); bs.setAttribute('aria-label', 'Pays with');
+    [['subscription', 'Subscription'], ['api', 'API key']].forEach(([v, t]) => { const o = el('option', null, t); o.value = v; bs.appendChild(o); });
+    bs.value = d.billing === 'api' ? 'api' : 'subscription';
+    bs.addEventListener('change', () => save({ billing: bs.value }, bs.value === 'api' ? `${name} now uses your API key, billed per use. Your next message uses it.` : `${name} uses your subscription again.`));
+    bl.appendChild(bs);
+    cb.tools.appendChild(bl);
+  }
+  const levels = levelsOf(d.model);
+  if (levels.length) {
+    const rl = el('label'); rl.appendChild(document.createTextNode('Reasoning'));
+    rl.appendChild(reasoningSelect(d.reasoning, d.model, r => save({ reasoning: r }, r === 'auto' ? `${name} chooses its own reasoning from your next message.` : `Reasoning set to ${r}. Your next message uses it.`)));
+    cb.tools.appendChild(rl);
+  }
+  if (d.window && d.supported) {
+    const n = el('div', 'note', 'The open window keeps the level it started with. ');
+    const re = button('Reopen it with these settings', 'small quiet', async () => {
+      try { await api('POST', agentApi(key) + '/reopen', {}); say(`Reopened ${name}'s window with the new settings. The conversation is kept.`); } catch (e) { say(e.message, true); }
+      cb.toolsSig = ''; await refreshChatBox(); load(true);
+    });
+    n.appendChild(re);
+    cb.tools.appendChild(n);
+  }
+}
+
+// Steps with the same id (started, then finished) show once, in their last state.
+function chatItems() {
+  const d = cb.data;
+  // The conversation and the messages to and from this agent, in time order.
+  let msgs = (d.messages || []).concat(d.handoffs || []);
+  const t = m => (m.at ? Date.parse(m.at) : 0) || 0;
+  msgs = msgs.map((m, i) => ({ m, i })).sort((a, b) => (t(a.m) - t(b.m)) || (a.i - b.i)).map(x => x.m);
+  if (cb.running && cb.startedAt) msgs = msgs.filter(m => !m.at || m.at < cb.startedAt);
+  const live = [];
+  const at = new Map();
+  let planAt = -1;
+  for (const ev of cb.running ? cb.live : []) {
+    if (ev.type === 'working') continue;
+    if (ev.type === 'step' && ev.id && at.has(ev.id)) { live[at.get(ev.id)] = ev; continue; }
+    if (ev.type === 'plan') { if (planAt >= 0) { live[planAt] = ev; continue; } planAt = live.length; }
+    if (ev.id) at.set(ev.id, live.length);
+    live.push(ev);
+  }
+  return msgs.concat(live);
+}
+
+function renderChatBox(toBottom) {
+  if (!cb || !cb.data) return;
+  const d = cb.data;
+  const log = cb.log;
+  const nearBottom = toBottom || log.scrollHeight - log.scrollTop - log.clientHeight < 120;
+
+  cb.sub.innerHTML = '';
+  cb.sub.append(el('span', 'dot' + (cb.running || d.window ? ' on' : '')),
+    document.createTextNode(`${d.model || 'No model'}${cb.running ? ' · working' : d.window ? ' · open in its window' : ''}`));
+  cb.stopBtn.hidden = !cb.running;
+
+  renderChatTools(d);
+
+  cb.banner.innerHTML = '';
+  let canSend = d.supported;
+  cb.input.placeholder = d.dot ? 'Message Dot. It reads this on its next check…'
+    : d.window ? `Message ${cb.name}. Its window reads this after the step it's on…` : `Message ${cb.name}…`;
+  if (cb.hint) cb.hint.textContent = d.dot || d.window ? 'Enter to send to its inbox · Shift + Enter for a new line' : 'Enter to send · Shift + Enter for a new line';
+  if (!d.supported) {
+    cb.banner.className = 'chat-banner';
+    cb.banner.appendChild(el('span', null, 'The chat box works with Codex and Claude Code chats. Use Start to open this model in a window.'));
+  } else if (d.dot) {
+    cb.banner.className = 'chat-banner';
+    cb.banner.appendChild(el('span', null, 'Dot works in ChatGPT. Here you see what it sends through the hub and what it\'s sent; your messages go to its inbox for its next check.'));
+  } else if (d.window) {
+    cb.banner.className = 'chat-banner';
+    cb.banner.appendChild(el('span', null, 'Live from its PowerShell window. Your messages go to its inbox, and it reads them after the step it\'s on.'));
+    cb.banner.appendChild(sureButton('Chat here instead', 'Close the window?', async () => {
+      try { await api('POST', chatBoxUrl(cb.key) + '/takeover'); say(`${cb.name}'s window is closed. Carry on here.`); }
+      catch (e) { say(e.message, true); }
+      await refreshChatBox(true); load(true);
+    }));
+  } else cb.banner.className = '';
+
+  cb.input.disabled = !canSend;
+  cb.sendBtn.disabled = !canSend || cb.running;
+  cb.sendBtn.textContent = cb.running ? 'Working…' : 'Send';
+
+  log.innerHTML = '';
+  const items = chatItems();
+  if (!items.length) {
+    const empty = el('div', 'chat-empty');
+    if (d.dot) empty.append(el('b', null, 'No messages yet'), document.createTextNode('Messages between you, Dot and the projects appear here.'));
+    else empty.append(el('b', null, d.hasChat ? 'Nothing to show yet' : 'Start a conversation'),
+      document.createTextNode(d.hasChat ? 'Messages from this chat appear here.'
+        : `Your first message starts ${d.name}'s chat. It begins with the project's usual starting instructions, then reads what you wrote.`));
+    log.appendChild(empty);
+  }
+  let group = null;
+  items.forEach(m => {
+    if (m.type === 'step') {
+      if (!group) {
+        group = { det: el('details', 'csteps'), sum: el('summary'), ul: el('ul'), n: 0, failed: 0, running: 0 };
+        group.det.append(group.sum, group.ul);
+        log.appendChild(group.det);
+      }
+      group.ul.appendChild(el('li', m.state || '', m.text));
+      group.n++;
+      if (m.state === 'failed') group.failed++;
+      if (m.state === 'running') group.running++;
+      group.sum.textContent = (group.running ? 'Working' : 'Worked') + ` through ${group.n} step${group.n === 1 ? '' : 's'}`
+        + (group.failed ? `, ${group.failed} didn't work` : '');
+      return;
+    }
+    group = null;
+    if (m.type === 'user') {
+      const b = el('div', 'cmsg mine');
+      const long = m.text.length > 700;
+      const shortText = m.text.slice(0, 300).trimEnd() + '…';
+      b.textContent = long ? shortText : m.text;
+      if (long) {
+        const more = el('button', 'more', 'Show all');
+        more.type = 'button';
+        more.addEventListener('click', () => {
+          const open = more.textContent === 'Show all';
+          b.textContent = open ? m.text : shortText;
+          more.textContent = open ? 'Show less' : 'Show all';
+          b.appendChild(more);
+        });
+        b.appendChild(more);
+      }
+      log.appendChild(b);
+      if (m.at) log.appendChild(el('div', 'cmsg-time mine', shortTime(m.at)));
+    } else if (m.type === 'agent') {
+      const b = el('div', 'cmsg agent' + (m.phase === 'commentary' ? ' aside' : ''));
+      b.appendChild(mdLite(m.text));
+      log.appendChild(b);
+      if (m.at && m.phase !== 'commentary') log.appendChild(el('div', 'cmsg-time agent', shortTime(m.at)));
+    } else if (m.type === 'handoff') {
+      const b = el('div', 'cmsg handoff ' + m.dir);
+      const head = el('div', 'hhead');
+      head.append(el('b', null, `${m.from} → ${m.to}`));
+      if (m.dir === 'in' && !m.read) head.appendChild(el('span', 'unread', 'not read yet'));
+      head.appendChild(el('span', 'when', shortTime(m.at)));
+      b.append(head, mdLite(m.text));
+      log.appendChild(b);
+    } else if (m.type === 'plan') {
+      const box = el('div', 'cplan');
+      box.appendChild(el('b', null, 'Plan'));
+      m.items.forEach(x => box.appendChild(el('div', x.done ? 'done' : '', (x.done ? '✓ ' : '○ ') + x.text)));
+      log.appendChild(box);
+    } else if (m.type === 'note') {
+      log.appendChild(el('div', 'cmsg agent aside', m.text));
+    } else if (m.type === 'error') {
+      log.appendChild(el('div', 'cerr', m.text));
+    }
+  });
+  if (cb.running) {
+    const t = el('div', 'cthinking');
+    t.append(el('i'), el('i'), el('i'), document.createTextNode(' Working…'));
+    log.appendChild(t);
+  }
+  if (nearBottom) log.scrollTop = log.scrollHeight;
+}
+
+// Opens a PowerShell window with the orchestrator running. If that can't happen
+// (a warning, or not on Windows), shows the start command to copy instead.
+async function startProject(p, btn) {
+  if (!p.launch.command || p.launch.warnings.length) { openDrawer(p.id, 'start'); return; }
+  if (btn) btn.disabled = true;
+  try {
+    await api('POST', `/api/projects/${encodeURIComponent(p.id)}/launch`);
+    say(`Started ${p.orchestrator} for ${p.name} in a new chat.`);
+  } catch (e) {
+    say(e.message, true);
+    openDrawer(p.id, 'start');
+  } finally { if (btn) btn.disabled = false; }
+}
+
+function startBox(L, o) {
+  const box = el('div', 'start-box');
+  if (L.command) {
+    const go = button('Start in a new window', 'primary', () => o.onStart(go));
+    const r0 = el('div', 'row'); r0.style.marginBottom = '10px'; r0.appendChild(go);
+    box.appendChild(r0);
+    box.appendChild(el('p', 'msg', `Or copy this into PowerShell yourself. It opens ${o.place} and starts ${o.who}${L.includesPrompt ? ' with the starter prompt' : ''}.`));
+    const cmd = el('textarea', 'cmd'); cmd.readOnly = true; cmd.value = L.command; cmd.setAttribute('aria-label', 'Start command');
+    cmd.style.marginTop = '8px';
+    const fb = el('span', 'msg');
+    const r1 = el('div', 'row'); r1.style.margin = '8px 0 4px';
+    r1.append(button('Copy command', 'small', async () => { await copyText(L.command); fb.textContent = 'Copied'; }), fb);
+    box.append(cmd, r1);
+  }
+  L.warnings.forEach(w => box.appendChild(el('div', 'warn', w)));
+  const fb2 = el('span', 'msg');
+  const note = el('p', 'msg', L.command && L.includesPrompt
+    ? 'The starter prompt is already in the command.'
+    : 'After it starts, paste the starter prompt.');
+  note.style.marginTop = '8px';
+  box.appendChild(note);
+  const r2 = el('div', 'row'); r2.style.marginTop = '4px';
+  r2.append(button('Copy starter prompt', 'small', async () => { await copyText(L.prompt); fb2.textContent = 'Copied'; }), fb2);
+  box.appendChild(r2);
+  return box;
+}
+
+// ---------- first-run setup ----------
+// Shown until you finish it: connects your AI tools to the hub, switches to
+// models that will start, and suggests folders from where you've used Claude
+// Code and Codex. Nothing is changed until you press a button.
+
+let setupData = null, setupLoading = false, setupBusy = false, showAllSuggestions = false;
+
+async function loadSetup() {
+  if (setupLoading) return;
+  setupLoading = true;
+  try { setupData = await api('GET', '/api/setup'); } catch (e) { setupData = { error: e.message }; }
+  setupLoading = false;
+  renderSetup();
+}
+
+let checkWasRunning = false;
+function renderSetup() {
+  const box = document.getElementById('setup');
+  // A finished model check changes which models setup should switch to.
+  const running = !!(S && S.modelCheck && S.modelCheck.running);
+  if (checkWasRunning && !running) setupData = null;
+  checkWasRunning = running;
+  if (RO() || !S || S.settings.setupDone) { box.hidden = true; box.innerHTML = ''; return; }
+  box.hidden = false;
+  if (!setupData) { if (!setupLoading) loadSetup(); box.innerHTML = ''; box.appendChild(el('p', 'msg', 'Looking for your AI tools and folders…')); return; }
+  if (box.contains(document.activeElement) && setupBusy) return;
+  box.innerHTML = '';
+  if (setupData.error) { box.appendChild(el('p', 'err', setupData.error)); return; }
+  const D = setupData;
+
+  const top = el('div', 'setup-top');
+  const art = el('div', 'cat-art'); art.appendChild(catSvg());
+  const words = el('div');
+  words.append(el('h2', null, 'Welcome to your Harness hub'),
+    el('p', null, 'Let\'s connect your AI tools and find the folders you work in. One button does it all, and it only changes what\'s listed below.'));
+  const all = button('Set everything up', 'primary', () => setupStep(all, async () => {
+    const c = await api('POST', '/api/setup/connect', { tool: 'all' });
+    await api('POST', '/api/setup/models');
+    const failed = c.results.filter(r => r.error);
+    const best = D.suggestions.find(x => x.unreal);
+    if (!S.settings.defaultFolder && best) await api('POST', '/api/settings', { defaultFolder: best.path });
+    return failed.length ? `Done, except: ${failed.map(f => `${toolName(f.tool)} (${f.error})`).join('; ')}` :
+      `All set.${best && !S.settings.defaultFolder ? ` ${best.name} is now your main folder.` : ''} Restart any open Claude Code or Codex sessions so they see the hub.`;
+  }));
+  const r = el('div', 'row'); r.style.marginTop = '10px'; r.appendChild(all);
+  words.appendChild(r);
+  top.append(art, words);
+  box.appendChild(top);
+
+  const steps = el('div', 'setup-steps');
+
+  // 1. tools
+  const s1 = el('div');
+  s1.appendChild(el('h3', null, '1. Connect your AI tools'));
+  D.tools.forEach(t => {
+    const row = el('div', 'tool-row');
+    row.appendChild(el('span', 'name', t.label));
+    if (!t.installed) row.appendChild(el('span', 'chip no', 'Not installed'));
+    else if (t.connected) row.appendChild(el('span', 'chip ok', 'Connected'));
+    else {
+      const b = button('Connect', 'small', () => setupStep(b, async () => {
+        const c = await api('POST', '/api/setup/connect', { tool: t.id });
+        const res = c.results[0] || {};
+        if (res.error) throw new Error(res.error);
+        return `${t.label} is connected. Restart any open ${t.label} sessions so they see the hub.`;
+      }));
+      row.appendChild(b);
+    }
+    s1.appendChild(row);
+  });
+  s1.appendChild(el('p', 'msg', 'Connecting lets agents in these tools use the hub. Claude Code is connected with its own command; for Codex and Gemini CLI a short entry is added to their settings, and a backup copy is made first.'));
+  if (!D.tools.some(t => t.installed)) s1.appendChild(el('p', 'warn', 'No AI tools were found on this computer. Install Claude Code, Codex or Gemini CLI, then press Check again.'));
+  steps.appendChild(s1);
+
+  // 2. models
+  const s2 = el('div');
+  s2.appendChild(el('h3', null, '2. Use models that will start'));
+  s2.appendChild(modelCheckBox(true));
+  const changes = [...(D.models.frontDesk ? [{ name: 'Front desk', from: D.models.frontDesk.from, to: D.models.frontDesk.to }] : []), ...D.models.projects];
+  if (!changes.length) s2.appendChild(el('p', 'msg', 'Every agent already uses a model from a tool on this computer.'));
+  else {
+    s2.appendChild(el('p', 'msg', 'These use models that may not start. Setup switches them to models from the tools it found:'));
+    const ul = el('ul'); ul.style.margin = '6px 0 8px'; ul.style.paddingLeft = '18px';
+    changes.forEach(c => ul.appendChild(el('li', null, `${c.name}: ${c.from || 'none'} to ${c.to}`)));
+    s2.appendChild(ul);
+    const b = button('Switch models', 'small', () => setupStep(b, async () => { await api('POST', '/api/setup/models'); return 'Models switched.'; }));
+    s2.appendChild(b);
+  }
+  steps.appendChild(s2);
+
+  // 3. folders
+  const s3 = el('div');
+  s3.appendChild(el('h3', null, '3. Pick folders to work in'));
+  s3.appendChild(el('p', 'msg', 'Found from where you\'ve used Claude Code and Codex. Only the folder each session ran in was read, never your conversations.'));
+  const list = showAllSuggestions ? D.suggestions : D.suggestions.slice(0, 6);
+  if (!D.suggestions.length) s3.appendChild(el('p', 'msg', 'No folders found yet. Set your main folder at the top of the page instead.'));
+  list.forEach(x => {
+    const it = el('div', 'sugg');
+    const line = el('div', 'top-line');
+    line.appendChild(el('strong', null, x.name));
+    if (x.unreal) line.appendChild(el('span', 'chip unreal', 'Unreal project'));
+    if (x.git) line.appendChild(el('span', 'chip tag', 'git'));
+    x.sources.forEach(src => line.appendChild(el('span', 'chip tag', src)));
+    if (x.lastUsed) line.appendChild(el('span', 'msg', `used ${ago(x.lastUsed)}`));
+    it.appendChild(line);
+    it.appendChild(el('div', 'path', x.path));
+    const acts = el('div', 'row');
+    const isMain = S.settings.defaultFolder && S.settings.defaultFolder.toLowerCase() === x.path.toLowerCase();
+    if (isMain) acts.appendChild(el('span', 'chip ok', 'Main folder'));
+    else {
+      const use = button('Use as main folder', 'small', () => setupStep(use, async () => {
+        await api('POST', '/api/settings', { defaultFolder: x.path });
+        return `${x.name} is now your main folder. Projects without their own folder work there.`;
+      }));
+      acts.appendChild(use);
+    }
+    if (x.inUse && !isMain) acts.appendChild(el('span', 'chip ok', 'A project works here'));
+    else if (!x.inUse) {
+      const addB = button('Add a project here', 'small', () => setupStep(addB, async () => {
+        let name = x.name, n = 2;
+        while (S.projects.some(p => p.name.toLowerCase() === name.toLowerCase())) name = `${x.name} (${n++})`;
+        const model = (S.modelDetails.find(m => /^Claude (Fable|Opus)$/.test(m.name)) || S.modelDetails[0] || {}).name;
+        if (!model) throw new Error('No model is available yet. Connect an AI tool first.');
+        const r2 = await api('POST', '/api/projects', { name, orchestrator: model, summary: `Work in ${x.name}.`, folder: x.path });
+        setTimeout(() => openDrawer(r2.id), 300);
+        return `Added ${name}. Write its main prompt in the panel that opened.`;
+      }));
+      acts.appendChild(addB);
+    }
+    it.appendChild(acts);
+    s3.appendChild(it);
+  });
+  if (D.suggestions.length > 6) {
+    s3.appendChild(button(showAllSuggestions ? 'Show fewer' : `Show all ${D.suggestions.length}`, 'small quiet', () => { showAllSuggestions = !showAllSuggestions; renderSetup(); }));
+  }
+  steps.appendChild(s3);
+  box.appendChild(steps);
+
+  const foot = el('div', 'setup-foot');
+  const done = button('Finish setup', 'small primary', () => setupStep(done, async () => {
+    await api('POST', '/api/setup/done', { done: true });
+    return 'Setup finished. You can run it again from Settings at the bottom of the page.';
+  }));
+  foot.append(done, button('Check again', 'small', () => { setupData = null; renderSetup(); }),
+    el('span', 'msg', 'You can run setup again any time from Settings.'));
+  box.appendChild(foot);
+}
+
+function toolName(id) { return ({ claude: 'Claude Code', codex: 'Codex', gemini: 'Gemini CLI' })[id] || id; }
+
+async function setupStep(btn, fn) {
+  setupBusy = true;
+  btn.disabled = true;
+  try { const text = await fn(); if (text) say(text); }
+  catch (e) { say(e.message, true); }
+  setupBusy = false;
+  setupData = null;
+  await load(true);
+  await loadSetup();
+}
+
+// ---------- settings: phone alerts and the read-only view ----------
+
+let settingsOpen = false;
+let summaryPreview = '';
+
+function renderSettings(v) {
+  const d = el('details', 'panel activity');
+  d.open = settingsOpen;
+  d.addEventListener('toggle', () => { settingsOpen = d.open; });
+  d.appendChild(el('summary', null, 'Settings'));
+  const grid = el('div', 'settings-grid');
+
+  const alerts = el('div');
+  alerts.appendChild(el('h4', null, 'Phone alerts'));
+  alerts.appendChild(el('p', 'msg', 'Get a notification when a request needs your OK, a project is blocked, or an agent goes quiet for a day. Install the free ntfy app, subscribe to a topic, and enter the same topic here. Anyone who knows the topic name can read it, so use a long random one.'));
+  const on = !!S.settings.notifyUrl;
+  const topicBox = el('div');
+  inlineEdit(topicBox, S.settings.notifyUrl.replace(/^https:\/\/ntfy\.sh\//, ''), 'ntfy topic',
+    (c, startEdit) => {
+      const r = el('div', 'row');
+      r.append(el('span', on ? 'path' : 'msg', on ? S.settings.notifyUrl : 'Off'));
+      c.appendChild(r);
+      const btns = el('div', 'row'); btns.style.marginTop = '8px';
+      btns.append(button(on ? 'Change topic' : 'Set up alerts', 'small', startEdit));
+      if (!on) btns.append(button('Make a private topic', 'small', () => {
+        const topic = 'harness-' + Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(36).padStart(2, '0')).join('').slice(0, 20);
+        act(() => api('POST', '/api/settings', { notifyUrl: topic }), `Alerts go to the topic ${topic}. Subscribe to it in the ntfy app, then send a test.`);
+      }));
+      if (on) {
+        btns.append(button('Send a test', 'small', () => act(() => api('POST', '/api/test-alert'), 'Test alert sent. Check your phone.')));
+        btns.append(button('Turn off', 'small', () => act(() => api('POST', '/api/settings', { notifyUrl: '' }), 'Phone alerts are off.')));
+      }
+      c.appendChild(btns);
+    },
+    async val => { await api('POST', '/api/settings', { notifyUrl: val }); return val ? 'Alerts topic saved. Send a test to check it.' : 'Phone alerts are off.'; },
+    true, 'harness-k3v9q2m8x4');
+  alerts.appendChild(topicBox);
+
+  const share = el('div');
+  share.appendChild(el('h4', null, 'Read-only view'));
+  share.appendChild(el('p', 'msg', 'Lets someone on your home network see the board from their phone or laptop. They can\'t change anything, and they don\'t see commands, file paths or documents. The link includes a passcode, so only people you give it to can open it.'));
+  if (S.settings.shareEnabled) {
+    S.settings.shareUrls.forEach(u => {
+      const r = el('div', 'row');
+      const link = el('div', 'share-link', u); link.style.flex = '1';
+      const fb = el('span', 'msg');
+      r.append(link, button('Copy', 'small', async () => { await copyText(u); fb.textContent = 'Copied'; }), fb);
+      share.appendChild(r);
+    });
+    share.appendChild(el('p', 'msg', 'If one link doesn\'t open on the other device, try the next. The first time, Windows may ask whether to allow the hub on your network: allow it for private networks.'));
+    const btns = el('div', 'row'); btns.style.marginTop = '8px';
+    btns.append(
+      button('Turn off', 'small', () => act(() => api('POST', '/api/settings', { share: false }), 'The read-only view is off.')),
+      button('New passcode', 'small', () => act(() => api('POST', '/api/settings', { newShareCode: true }), 'New passcode made. Old links no longer work.')));
+    share.appendChild(btns);
+  } else {
+    share.appendChild(button('Turn on', 'small primary', () => act(() => api('POST', '/api/settings', { share: true }), 'The read-only view is on. Copy a link below.')));
+  }
+
+  const catSet = el('div');
+  catSet.appendChild(el('h4', null, 'Front desk cat'));
+  catSet.appendChild(el('p', 'msg', 'A cat beside the front desk that shows what the front desk is doing: waiting, working, reading your prompt, or giving a thumbs up.'));
+  const catBtns = el('div', 'row');
+  catBtns.appendChild(showCat()
+    ? button('Hide the cat', 'small', () => { localSet('cat-hidden', '1'); render(); })
+    : button('Show the cat', 'small', () => { localSet('cat-hidden', '0'); render(); }));
+  if (showCat()) catBtns.appendChild(showBubble()
+    ? button('Hide its speech bubble', 'small', () => { localSet('cat-bubble-hidden', '1'); render(); })
+    : button('Show its speech bubble', 'small', () => { localSet('cat-bubble-hidden', '0'); render(); }));
+  catSet.appendChild(catBtns);
+  const again = el('div');
+  again.appendChild(el('h4', null, 'Setup'));
+  again.appendChild(el('p', 'msg', 'Connect newly installed AI tools, switch to models that will start, or look for folders to work in.'));
+  again.appendChild(button('Run setup again', 'small', () => act(async () => { setupData = null; await api('POST', '/api/setup/done', { done: false }); window.scrollTo({ top: 0, behavior: 'smooth' }); })));
+  const keyBox = el('div');
+  keyBox.appendChild(el('h4', null, 'API keys'));
+  keyBox.appendChild(el('p', 'msg', 'Agents use your subscriptions unless you switch one to "API key" in its Options or chat box; then each use is billed to the key. Keys stay on this computer, in api-keys.json in the hub folder, and are never shown again after you save them.'));
+  const ak = S.apiKeys || { providers: [], custom: [] };
+  ak.providers.forEach(p => {
+    const row = el('div', 'row'); row.style.marginTop = '8px'; row.style.flexWrap = 'wrap';
+    const lab = el('span', null, p.label); lab.style.minWidth = '210px';
+    row.appendChild(lab);
+    if (p.set) {
+      row.append(el('span', 'msg', `Saved, ends ${p.ends}`),
+        (() => { const b = sureButton('Remove', 'Remove it?', async () => { try { await api('DELETE', `/api/keys/${p.id}`); say(`Removed the ${p.label} key. Agents set to API key for it can't start until you add one or switch them back.`); } catch (e) { say(e.message, true); } await load(true); }); b.classList.add('small'); return b; })());
+    } else {
+      const inp = el('input'); inp.type = 'password'; inp.autocomplete = 'off'; inp.placeholder = p.hint; inp.setAttribute('aria-label', `${p.label} API key`); inp.style.flex = '1'; inp.style.minWidth = '180px';
+      trackFocus(inp);
+      const saveK = button('Save', 'small', () => act(() => api('POST', '/api/keys', { provider: p.id, value: inp.value }), `Saved the ${p.label} key. Switch an agent to "API key" to use it.`));
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') saveK.click(); });
+      row.append(inp, saveK);
+    }
+    keyBox.appendChild(row);
+  });
+  if (ak.custom.length) {
+    keyBox.appendChild(el('div', 'lbl', 'Other keys'));
+    ak.custom.forEach(c => {
+      const row = el('div', 'row'); row.style.marginTop = '6px';
+      const lab = el('span', null, `${c.label} (${c.env})`); lab.style.flex = '1';
+      row.append(lab, el('span', 'msg', `${c.scope === 'all' ? 'every agent' : 'API-key agents'}, ends ${c.ends}`),
+        (() => { const b = sureButton('Remove', 'Remove it?', async () => { try { await api('DELETE', `/api/keys/custom/${encodeURIComponent(c.env)}`); say(`Removed ${c.env}.`); } catch (e) { say(e.message, true); } await load(true); }); b.classList.add('small'); return b; })());
+      keyBox.appendChild(row);
+    });
+  }
+  const other = el('details'); other.style.marginTop = '10px';
+  other.appendChild(el('summary', null, 'Add another key'));
+  other.appendChild(el('p', 'msg', 'For other services an agent or skill uses, like xAI or OpenRouter, or a Gemini key for dream-loop\'s images. The agent gets it as an environment variable with the name you give.'));
+  const oLabel = el('input'); oLabel.type = 'text'; oLabel.placeholder = 'Name, like xAI'; oLabel.setAttribute('aria-label', 'Key name');
+  const oEnv = el('input'); oEnv.type = 'text'; oEnv.placeholder = 'Variable, like XAI_API_KEY'; oEnv.setAttribute('aria-label', 'Environment variable name');
+  const oVal = el('input'); oVal.type = 'password'; oVal.autocomplete = 'off'; oVal.placeholder = 'The key'; oVal.setAttribute('aria-label', 'Key');
+  const oScope = el('select'); oScope.setAttribute('aria-label', 'Who gets it');
+  [['api', 'Agents set to API key'], ['all', 'Every agent']].forEach(([v, t]) => { const o = el('option', null, t); o.value = v; oScope.appendChild(o); });
+  [oLabel, oEnv, oVal, oScope].forEach(i => { trackFocus(i); i.style.width = '100%'; i.style.marginTop = '6px'; });
+  const oErr = el('div', 'err');
+  const oRow = el('div', 'row'); oRow.style.marginTop = '8px';
+  oRow.appendChild(button('Save key', 'small', async () => {
+    try { await api('POST', '/api/keys', { label: oLabel.value, env: oEnv.value, value: oVal.value, scope: oScope.value }); say(`Saved ${oEnv.value.trim().toUpperCase()}.`); await load(true); }
+    catch (e) { oErr.textContent = e.message; }
+  }));
+  other.append(oLabel, oEnv, oVal, oScope, oRow, oErr);
+  keyBox.appendChild(other);
+
+  const mods = el('div');
+  mods.appendChild(el('h4', null, 'Models you can use'));
+  mods.appendChild(modelCheckBox(false));
+
+  const chats = el('div');
+  chats.appendChild(el('h4', null, 'Nearly full chats'));
+  chats.appendChild(el('p', 'msg', 'When a chat\'s context window passes 85%, the hub asks it once to update its handoff, so a reset loses as little as possible.'));
+  chats.appendChild(S.settings.autoHandoff
+    ? button('Stop asking', 'small', () => act(() => api('POST', '/api/settings', { autoHandoff: false }), 'The hub won\'t ask nearly full chats to update their handoff.'))
+    : button('Ask them', 'small', () => act(() => api('POST', '/api/settings', { autoHandoff: true }), 'Nearly full chats will be asked to update their handoff.')));
+
+  const sum = el('div');
+  sum.appendChild(el('h4', null, 'Daily summary'));
+  sum.appendChild(el('p', 'msg', 'Once a day the hub sends your phone what each project did and what\'s waiting on you, written from the activity log. It\'s also saved as daily-summary.md.' +
+    (S.settings.notifyUrl ? '' : ' Set up phone alerts first.')));
+  const sr = el('div', 'row'); sr.style.marginTop = '8px';
+  const time = el('input'); time.type = 'time'; time.value = S.settings.summaryTime || '18:00'; time.setAttribute('aria-label', 'Summary time');
+  trackFocus(time);
+  sr.appendChild(time);
+  const daily = button(S.settings.summaryTime ? 'Change time' : 'Send daily', 'small' + (S.settings.summaryTime ? '' : ' primary'),
+    () => act(() => api('POST', '/api/settings', { summaryTime: time.value }), `The summary goes out every day at ${time.value}.`));
+  daily.disabled = !S.settings.notifyUrl;
+  sr.appendChild(daily);
+  if (S.settings.summaryTime) sr.appendChild(button('Turn off', 'small', () => act(() => api('POST', '/api/settings', { summaryTime: '' }), 'The daily summary is off.')));
+  sum.appendChild(sr);
+  const preview = el('div');
+  if (summaryPreview) { const pv = el('div', 'handoff-doc', summaryPreview); preview.appendChild(pv); }
+  const sr2 = el('div', 'row'); sr2.style.marginTop = '6px';
+  sr2.append(
+    button('Preview', 'small', async () => { try { summaryPreview = (await api('GET', '/api/summary')).text; render(); } catch (e) { say(e.message, true); } }),
+    button(S.settings.notifyUrl ? 'Send one now' : 'Write one now', 'small', () => act(async () => { const r = await api('POST', '/api/summary'); summaryPreview = r.text; if (S.settings.notifyUrl && !r.sent) throw new Error('The summary was written to daily-summary.md, but it couldn\'t be sent to your phone. Check the topic and your connection.'); },
+      S.settings.notifyUrl ? 'Summary written and sent to your phone.' : 'Summary written to daily-summary.md.')));
+  if (summaryPreview) sr2.appendChild(button('Hide preview', 'small quiet', () => { summaryPreview = ''; render(); }));
+  sum.append(sr2, preview);
+
+  const gone = el('div');
+  gone.appendChild(el('h4', null, 'Removed projects'));
+  if (!S.removed || !S.removed.length) gone.appendChild(el('p', 'msg', 'None. Projects you remove from the board wait here, with their cards and documents, until you restore them.'));
+  else {
+    gone.appendChild(el('p', 'msg', 'Taken off the board, with their cards and documents kept. Their folders on your computer were never touched.'));
+    S.removed.forEach(r => {
+      const row = el('div', 'row'); row.style.marginTop = '6px';
+      const label = el('span', null, r.name); label.style.flex = '1';
+      row.append(label, el('span', 'msg', `removed ${ago(r.removed)}`),
+        button('Restore', 'small', () => act(() => api('POST', `/api/removed/${encodeURIComponent(r.key)}/restore`), `${r.name} is back on the board.`)));
+      gone.appendChild(row);
+    });
+  }
+  const clear = el('div');
+  clear.appendChild(el('h4', null, 'Clear everything'));
+  clear.appendChild(el('p', 'msg', 'Takes every project off the board and unsets the main folder, so you start empty. Nothing on your computer is deleted: your folders stay as they are, open chats are closed, and each project can be restored from Removed projects.'));
+  const clearBtn = sureButton(`Clear all ${S.projects.length} project${S.projects.length === 1 ? '' : 's'} and folders`, 'Really clear the board?', async () => {
+    try { const r = await api('POST', '/api/clear-all'); setupData = null; firstRender = true; say(`Cleared the board. ${r.removed} project${r.removed === 1 ? '' : 's'} moved to Removed projects; your folders weren't touched.`); }
+    catch (e) { say(e.message, true); }
+    await load(true);
+  });
+  clearBtn.classList.add('small', 'danger');
+  clearBtn.disabled = !S.projects.length && !S.settings.defaultFolder;
+  const cr = el('div', 'row'); cr.style.marginTop = '8px'; cr.appendChild(clearBtn);
+  clear.appendChild(cr);
+  grid.append(alerts, keyBox, mods, sum, chats, share, catSet, gone, again, clear);
+  d.appendChild(grid);
+  v.appendChild(d);
+}
+
+// ---------- activity ----------
+
+let activityOpen = false;
+
+function renderActivity(v) {
+  const d = el('details', 'panel activity');
+  d.open = activityOpen;
+  d.addEventListener('toggle', () => { activityOpen = d.open; });
+  d.appendChild(el('summary', null, 'Activity'));
+  if (!S.activity.length) d.appendChild(el('p', 'msg', 'Nothing yet. Changes you make here, and anything agents do, will show up in this list.'));
+  S.activity.forEach(a => {
+    const row = el('div', 'log-row');
+    const text = el('span', null, a.text);
+    if (a.by) { text.append(' '); text.appendChild(el('span', 'log-by', `(${a.by})`)); }
+    row.append(el('span', 'log-time', a.time), el('span', null, a.subject), text);
+    d.appendChild(row);
+  });
+  v.appendChild(d);
+}
+
+// ---------- documents panel ----------
+
+const panel = document.getElementById('docs');
+let docsTitle, docsList, docsName, docsArea, docsMsg, saveBtn;
+
+function confirmLeave() {
+  return !doc.dirty || confirm('You have unsaved changes in this document. Discard them?');
+}
+
+function setDocsTitle() {
+  const p = S.projects.find(x => x.id === doc.project);
+  if (docsTitle && p) docsTitle.textContent = `Documents for ${p.name}`;
+}
+
+function isTextDoc(name) { return /\.(md|txt)$/i.test(name); }
+
+function buildPanel() {
+  panel.innerHTML = '';
+  const top = el('div', 'row'); top.style.justifyContent = 'space-between';
+  docsTitle = el('h3'); docsTitle.style.margin = '0';
+  top.append(docsTitle, button('Close', 'small', () => closeDocs(false)));
+  panel.appendChild(top);
+
+  const layout = el('div', 'docs-layout');
+  const left = el('div');
+  docsList = el('div');
+  left.appendChild(docsList);
+  left.appendChild(el('div', 'lbl', 'New document'));
+  const newName = el('input'); newName.type = 'text'; newName.placeholder = 'art-direction.md'; newName.style.width = '100%';
+  const newErr = el('div', 'err');
+  const create = button('Create', 'small', async () => {
+    let n = newName.value.trim();
+    if (!n) { newErr.textContent = 'Enter a name first.'; newName.focus(); return; }
+    if (!/\.(md|txt)$/i.test(n)) n += '.md';
+    if (!/^[A-Za-z0-9][A-Za-z0-9 _.-]{0,80}\.(md|txt)$/i.test(n) || n.includes('..')) { newErr.textContent = 'Use letters, numbers, spaces, dots, dashes or underscores.'; return; }
+    if (doc.list.includes(n)) { newErr.textContent = 'A document with that name already exists.'; return; }
+    if (!confirmLeave()) return;
+    try {
+      const title = n.replace(/\.(md|txt)$/i, '').replace(/[-_]+/g, ' ');
+      await api('PUT', `/api/projects/${encodeURIComponent(doc.project)}/docs/${encodeURIComponent(n)}`, { content: `# ${title}\n\n` });
+      newName.value = '';
+      doc.dirty = false;
+      await refreshDocList();
+      await openDoc(n, true);
+      say(`Created ${n}.`);
+    } catch (e) { newErr.textContent = e.message; }
+  });
+  newName.addEventListener('input', () => { newErr.textContent = ''; });
+  newName.addEventListener('keydown', e => { if (e.key === 'Enter') create.click(); });
+  const row = el('div', 'row'); row.style.marginTop = '6px'; row.appendChild(create);
+  left.append(newName, row, newErr);
+
+  left.appendChild(el('div', 'lbl', 'Attach files'));
+  const picker = document.createElement('input'); picker.type = 'file'; picker.multiple = true; picker.hidden = true;
+  picker.addEventListener('change', () => { uploadFiles([...picker.files]); picker.value = ''; });
+  left.append(picker, button('Choose files', 'small', () => picker.click()), el('div', 'msg', 'Or drop files on this panel. Up to 50 MB each. The hub keeps its own copy.'));
+
+  // Linking: the file stays where it is, and the hub reads the original every time.
+  left.appendChild(el('div', 'lbl', 'Link a file'));
+  const linkPath = el('input'); linkPath.type = 'text'; linkPath.placeholder = 'D:\\Docs\\Status.md'; linkPath.style.width = '100%';
+  linkPath.setAttribute('aria-label', 'Full path of the file to link');
+  const linkErr = el('div', 'err');
+  const linkBtn = button('Link', 'small', async () => {
+    const pth = linkPath.value.trim().replace(/^"(.*)"$/, '$1');
+    if (!pth) { linkErr.textContent = 'Paste the file\'s full path first.'; linkPath.focus(); return; }
+    const base = pth.split(/[\\/]/).pop();
+    const existing = (doc.details || []).find(d => d.name === base && d.kind !== 'linked');
+    try {
+      const r = await api('POST', `/api/projects/${encodeURIComponent(doc.project)}/links`, existing ? { path: pth, replace: base } : { path: pth });
+      linkPath.value = '';
+      say(existing ? `${r.name} now links to the original. The old copy is kept in the hub's removed folder.` : `Linked ${r.name}. The hub reads it from ${r.path} every time.`);
+      await refreshDocList();
+    } catch (e) { linkErr.textContent = e.message; }
+  });
+  linkPath.addEventListener('input', () => { linkErr.textContent = ''; });
+  linkPath.addEventListener('keydown', e => { if (e.key === 'Enter') linkBtn.click(); });
+  const lr = el('div', 'row'); lr.style.marginTop = '6px'; lr.appendChild(linkBtn);
+  left.append(linkPath, lr, linkErr, el('div', 'msg', 'The file stays where it is, and agents always read the latest version. To get a path, Shift + right-click the file in File Explorer and choose Copy as path. If the project already has a copy with the same name, the link replaces it.'));
+
+  const right = el('div');
+  docsName = el('div', 'lbl'); docsName.style.marginTop = '0';
+  docsArea = el('textarea'); docsArea.setAttribute('aria-label', 'Document text'); docsArea.disabled = true;
+  docsArea.addEventListener('input', () => { doc.dirty = true; docsMsg.textContent = 'Unsaved changes'; });
+  docsArea.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveDoc(); } });
+  saveBtn = button('Save', 'primary', saveDoc); saveBtn.disabled = true;
+  docsMsg = el('span', 'msg');
+  const bar = el('div', 'row'); bar.style.marginTop = '8px'; bar.append(saveBtn, docsMsg);
+  right.append(docsName, docsArea, bar);
+
+  layout.append(left, right);
+  panel.appendChild(layout);
+}
+
+async function openDocs(projectId, file) {
+  if (doc.project && !confirmLeave()) return;
+  doc = { project: projectId, file: null, dirty: false, list: [] };
+  buildPanel();
+  setDocsTitle();
+  panel.hidden = false;
+  await refreshDocList();
+  const target = file && doc.list.includes(file) ? file : doc.list.find(isTextDoc);
+  if (target) await openDoc(target, true);
+  else docsName.textContent = 'No documents yet. Create one on the left.';
+  if (file && !doc.list.includes(file)) say(`${file} was not found in docs/${projectId}. Create it on the left.`, true);
+  panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function closeDocs(force) {
+  if (!force && !confirmLeave()) return;
+  doc = { project: null, file: null, dirty: false, list: [] };
+  panel.hidden = true; panel.innerHTML = '';
+}
+
+async function refreshDocList() {
+  if (!doc.project) return;
+  try {
+    const r = await api('GET', `/api/projects/${encodeURIComponent(doc.project)}/docs`);
+    doc.list = r.docs;
+    doc.details = r.details || [];
+  } catch (e) { doc.list = []; doc.details = []; }
+  docsList.innerHTML = '';
+  if (!doc.list.length) docsList.appendChild(el('div', 'msg', 'None yet.'));
+  doc.list.forEach(f => {
+    const d = (doc.details || []).find(x => x.name === f) || { kind: isTextDoc(f) ? 'document' : 'attachment', text: isTextDoc(f), found: true };
+    const tag = d.kind === 'linked' ? (d.found ? 'linked' : 'linked, missing') : d.kind === 'attachment' ? 'copy' : '';
+    if (d.text) {
+      const b = button(f + ' ', 'doc-link' + (f === doc.file ? ' active' : ''), () => openDoc(f, false));
+      if (tag) b.appendChild(el('small', null, tag));
+      if (d.kind === 'linked') b.title = d.path;
+      docsList.appendChild(b);
+    } else {
+      const a = el('a', 'attach');
+      a.href = `/api/projects/${encodeURIComponent(doc.project)}/files/${encodeURIComponent(f)}`;
+      a.target = '_blank'; a.rel = 'noopener';
+      a.title = d.kind === 'linked' ? `Open ${f} from ${d.path}` : `Open ${f}`;
+      a.append(document.createTextNode(f + ' '), el('small', null, tag || 'copy'));
+      docsList.appendChild(a);
+    }
+  });
+}
+
+async function openDoc(file, skipConfirm) {
+  if (!skipConfirm && file !== doc.file && !confirmLeave()) return;
+  try {
+    const r = await api('GET', `/api/projects/${encodeURIComponent(doc.project)}/docs/${encodeURIComponent(file)}`);
+    doc.file = file; doc.dirty = false;
+    await refreshDocList();
+    const d = (doc.details || []).find(x => x.name === file);
+    const linked = d && d.kind === 'linked';
+    docsName.textContent = linked ? `Linked from ${d.path}` : `docs/${doc.project}/${file}`;
+    docsArea.value = r.content; docsArea.disabled = false; docsArea.readOnly = linked;
+    saveBtn.disabled = linked; saveBtn.hidden = linked;
+    docsMsg.innerHTML = '';
+    if (linked) {
+      docsMsg.appendChild(document.createTextNode('Read-only here: the hub reads the original every time and never changes it. Edit it where it lives. '));
+      const un = sureButton('Unlink', 'Unlink it?', async () => {
+        try { await api('DELETE', `/api/projects/${encodeURIComponent(doc.project)}/links/${encodeURIComponent(file)}`); say(`Unlinked ${file}. The original wasn't touched.`); }
+        catch (e) { say(e.message, true); }
+        doc.file = null; docsArea.value = ''; docsArea.disabled = true; docsName.textContent = ''; docsMsg.innerHTML = '';
+        await refreshDocList();
+      });
+      un.classList.add('small');
+      docsMsg.appendChild(un);
+    }
+  } catch (e) { say(e.message, true); }
+}
+
+async function saveDoc() {
+  if (!doc.file) return;
+  saveBtn.disabled = true;
+  try {
+    await api('PUT', `/api/projects/${encodeURIComponent(doc.project)}/docs/${encodeURIComponent(doc.file)}`, { content: docsArea.value });
+    doc.dirty = false;
+    docsMsg.textContent = 'Saved';
+  } catch (e) { docsMsg.textContent = ''; say(e.message, true); }
+  saveBtn.disabled = false;
+}
+
+async function uploadFiles(files) {
+  if (!doc.project || !files.length) return;
+  const saved = [];
+  for (const f of files) {
+    if (f.size > 50 * 1024 * 1024) { say(`${f.name} is over 50 MB, so it was skipped.`, true); continue; }
+    if (!f.size) { say(`${f.name} is empty, so it was skipped.`, true); continue; }
+    try {
+      const r = await fetch(`/api/projects/${encodeURIComponent(doc.project)}/attach?name=${encodeURIComponent(f.name)}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f,
+      });
+      const j = await r.json().catch(() => ({ error: 'The hub sent a bad response' }));
+      if (!r.ok) throw new Error(j.error || 'Upload failed');
+      saved.push(j.name);
+    } catch (e) { say(`${f.name}: ${e.message}`, true); }
+  }
+  await refreshDocList();
+  if (saved.length) say(`Attached ${saved.join(', ')}.`);
+}
+
+panel.addEventListener('dragover', e => {
+  if (!doc.project || !e.dataTransfer.types.includes('Files')) return;
+  e.preventDefault(); panel.classList.add('dropping');
+});
+panel.addEventListener('dragleave', e => { if (!panel.contains(e.relatedTarget)) panel.classList.remove('dropping'); });
+panel.addEventListener('drop', e => {
+  if (!doc.project || !e.dataTransfer.files.length) return;
+  e.preventDefault(); panel.classList.remove('dropping');
+  uploadFiles([...e.dataTransfer.files]);
+});
+
+// ---------- page-wide listeners ----------
+
+// Dropping a file outside the documents panel should not open it in the tab.
+window.addEventListener('dragover', e => { if (e.dataTransfer && e.dataTransfer.types.includes('Files')) e.preventDefault(); });
+window.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.types.includes('Files')) e.preventDefault(); });
+document.addEventListener('mouseup', () => {
+  document.querySelectorAll('.unit[draggable="true"]:not(.dragging)').forEach(u => { u.draggable = false; });
+});
+window.addEventListener('beforeunload', e => { if (doc.dirty) { e.preventDefault(); e.returnValue = ''; } });
+document.getElementById('refresh').addEventListener('click', () => load(true));
+load(true);
+setInterval(() => { if (!document.hidden) load(false); }, 4000);
+</script>
+</body>
+</html>

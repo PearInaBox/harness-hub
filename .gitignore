@@ -1,0 +1,28 @@
+# Secrets: never commit these
+api-keys.json
+settings.md
+
+# Your own data: projects, documents, chats and history
+projects/
+docs/
+workers/
+requests/
+handoffs/
+removed/
+handoff-history/
+activity-log.md
+sessions.json
+connections.json
+model-access.json
+daily-summary.md
+front-desk.md
+front-desk-handoff.md
+layout.md
+
+# Placeholder folders from early testing
+example-*/
+
+# Temporary files
+*.tmp
+*.harness-backup
+node_modules/
